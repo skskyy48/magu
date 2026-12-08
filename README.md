@@ -4,7 +4,7 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 
 > **English summary**
 >
-> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature goes through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Each step is owned by one of 13 roles, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a final verdict, and every test must fail before the code that makes it pass is written, with the failing and passing states kept as separate commits. Diffs are scanned for weakened tests (deleted, skipped, or fewer assertions) and flagged for review. Both runtimes are generated from the same agent sources in `.agents/`. The stack baseline is Next.js and Spring Boot. Documentation is in Korean.
+> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature goes through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Each step is owned by one of 13 roles, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a final verdict, and every test must fail before the code that makes it pass is written, with the failing and passing states kept as separate commits. Diffs are scanned for weakened tests (deleted, skipped, or fewer assertions) and flagged for review, and the recorded red/green commits must exist in the main history. After a defect is fixed, the agent decides whether the same mistake could recur and, if so, turns it into a check or a one-line module rule. Both runtimes are generated from the same agent sources in `.agents/`. The stack baseline is Next.js and Spring Boot. Documentation is in Korean.
 
 ## 특징
 
@@ -13,6 +13,7 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 - **명세부터 정하고(SDD), 테스트가 먼저 실패해야 구현합니다(TDD).** PRD 수용 기준 → 요구사항 → 테스트 태그 → 통합 판정이 ID로 이어지고, 레드와 그린을 각각 커밋으로 남깁니다.
 - **반복에 한도가 있고, 사람이 확인할 지점이 정해져 있습니다.** 한도에 닿으면 에이전트가 붙잡고 있지 않고 사람에게 결정을 넘깁니다.
 - **Codex와 Claude Code가 같은 원본을 씁니다.** `.agents/`의 역할 원본에서 두 런타임의 정의를 생성합니다.
+- **고친 결함은 검사나 규칙으로 남깁니다.** 같은 종류의 실수가 다시 생길 것 같으면 회귀 테스트에서 멈추지 않고 검사나 모듈 규칙으로 만듭니다.
 - **하네스를 고친 효과를 eval로 잽니다.** 머지된 기능을 과제로 삼아 같은 요청을 다시 돌리고 채점합니다.
 
 ## 빠른 시작
@@ -45,6 +46,7 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 ├── .agents/                  하네스 원본
 │   ├── PROTOCOL.md           역할들이 공통으로 따르는 약속
 │   ├── RUNTIME.md            Codex와 Claude Code의 도구 이름 대응
+│   ├── LESSONS.md            고친 결함을 검사나 규칙으로 남기는 절차
 │   ├── agents/               역할 정의 13개
 │   ├── skills/               스킬 4개
 │   ├── scripts/              역할 동기화, 요구사항 추적, 문서 경로, 수정 범위, 바뀐 줄 커버리지, 테스트 약화, 기능 기록
@@ -91,7 +93,7 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 | 1. 설계      | API, 화면, DB를 설계하고 서로 맞춘 뒤 PM이 승인합니다       | `api-designer`, `ui-designer`, `db-migrator`         |
 | 2. 구현      | 테스트와 목을 먼저 만들고, 엔드포인트마다 경계를 확인합니다 | `backend-impl`, `frontend-impl`, `boundary-verifier` |
 | 3. 경계 검증 | 전체 결과를 보고 통과, 수정, 재설계 중 하나로 판정합니다    | `boundary-verifier`                                  |
-| 4. 통합      | 코드 리뷰를 거친 뒤 테스트를 돌려 요구사항별로 판정하고 기록합니다 | `code-review`, `test-suite`, `feature-pm` |
+| 4. 통합      | 코드 리뷰를 거친 뒤 테스트를 돌려 요구사항별로 판정하고, 고친 발견의 교훈과 함께 기록합니다 | `code-review`, `test-suite`, `feature-pm` |
 
 PM은 진행 상태와 막힌 일만 받고, 기술적인 이야기는 당사자끼리 직접 나눕니다. 모든 대화가 PM을 거치면 PM에서 일이 막히고 맥락도 흐려지기 때문입니다. 런타임 사정으로 리더가 PM 대신 역할을 띄울 때도 리더는 메시지를 중계하지 않습니다. 동료 ID를 담은 `assignment`를 보내 역할끼리 직접 주고받게 하고, 구현 단계에서는 경계 검증 역할을 구현 역할과 함께 띄웁니다.
 
@@ -103,7 +105,7 @@ PM은 진행 상태와 막힌 일만 받고, 기술적인 이야기는 당사자
 
 ### single-layer-change
 
-백엔드, 프런트엔드, 스타일, DB 중 한 영역만 바꾸는 수정과 버그 수정에 씁니다. 역할을 나누지 않고 한 에이전트가 TDD로 고친 뒤 코드 리뷰를 받습니다. 계약이나 화면이 읽는 응답이 바뀌거나 둘 이상의 영역을 바꿔야 하면 `fullstack-feature`로 넘깁니다. 스타일만 바꿀 때는 색이나 간격을 테스트로 고정하지 않고, 동작이 바뀌는 경우만 테스트하고 나머지는 화면으로 확인합니다.
+백엔드, 프런트엔드, 스타일, DB 중 한 영역만 바꾸는 수정과 버그 수정에 씁니다. 역할을 나누지 않고 한 에이전트가 TDD로 고치고, 테스트 약화 표시를 확인하고, 같은 실수가 다시 생길지 판단한 뒤 코드 리뷰를 받습니다. 계약이나 화면이 읽는 응답이 바뀌거나 둘 이상의 영역을 바꿔야 하면 `fullstack-feature`로 넘깁니다. 스타일만 바꿀 때는 색이나 간격을 테스트로 고정하지 않고, 동작이 바뀌는 경우만 테스트하고 나머지는 화면으로 확인합니다.
 
 ### agent-creator
 
@@ -245,7 +247,7 @@ CI 통과가 보장하는 범위는 이렇습니다. 이 저장소에는 템플�
 
 [`examples/game-detail/`](examples/game-detail/)은 상세 조회 화면 기능 하나를 이 하네스로 진행한 기록입니다.
 
-- **실행 환경** — 역할별 모델과 추론 강도는 각 역할 원본의 `codex_model`·`codex_effort`에 적혀 있습니다. 구현 역할은 높은 강도, 설계 일부와 테스트 실행은 중간, 정적 분석은 낮은 강도로 두었습니다.
+- **실행 환경** — 역할별 모델과 추론 강도는 각 역할 원본의 `codex_model`·`codex_effort`에, Claude Code 모델은 `claude_model`에 적혀 있습니다. 이 기록은 Codex로 진행했습니다. 구현 역할은 높은 강도, 설계 일부와 테스트 실행은 중간, 정적 분석은 낮은 강도로 두었습니다.
 - **걸린 시간** — 요구사항 커밋부터 통합 보고 커밋까지 28분이 걸렸습니다. 이 사이에 커밋이 다섯 개 남았습니다(요구사항, 설계 승인, 구현, FIX, 통합).
 - **규모** — 백엔드 API 하나와 DB 마이그레이션, 프런트엔드 화면 하나를 함께 바꾸는 기능이었습니다.
 
@@ -271,6 +273,12 @@ v0.6에서 Claude Code로도 같은 구조로 돌 수 있게 만든 뒤, 실제 
 v0.8 이후 Codex로 기능 9개를 더 만들었습니다. 9개 모두 검증 역할을 구현 역할과 함께 띄웠고, 리뷰어 넷을 다 돌렸고, 역할끼리 메시지를 직접 주고받았습니다. 그런데 그중 8개는 TDD 표가 가리키는 레드·그린 커밋이 main 기록에 없었습니다. 구현 역할이 실행 중에는 트리 해시만 남겼고, 나중에 그 해시로 커밋을 만들어 다른 브랜치에만 올렸습니다. 기능 기록 검사가 SHA 모양만 봤기 때문에 통과했습니다. 그래서 이 검사가 커밋이 실제로 있는지와 HEAD 기록에 들어 있는지까지 보도록 고쳤습니다.
 
 Claude Code에서 리더가 절차를 줄이는지는 아직 v0.8 이후로 다시 돌려 보지 못했습니다.
+
+## 고친 결함을 다시 보니
+
+v0.9를 만들기 전에 실제 프로젝트 main의 fix 커밋 41개를 분류했습니다. 11개는 같은 종류가 반복된 결함이었고, 12개는 한 번뿐인 기술 결함, 11개는 UI 조정, 7개는 하네스와 시나리오 수정이었습니다. 반복된 결함 가운데 둘(계약 밖 응답을 그대로 쓰는 것, E2E 목이 실제 API와 다르게 답하는 것)은 규칙 문서에 이미 한 줄씩 있었는데 넣은 지 일주일 안에 다시 나왔습니다.
+
+그래서 두 종류를 검사로 바꿨습니다. 공용 요청 함수가 응답을 `unknown`으로 돌려주게 하자, 응답을 검사하지 않던 로그인 요청이 타입 오류로 드러났습니다. E2E 목 응답을 실행 중에 OpenAPI와 대조하게 하자, 계약에 없는 `503`을 돌려주던 목이 바로 걸렸습니다. 세션 전환 뒤 이전 응답을 반영하는 결함은 화면마다 막는 방법이 달라 규칙 한 줄로 남겼습니다. 이 판단을 매번 하도록 만든 것이 [교훈 남기기](.agents/LESSONS.md)입니다. 두 검사는 프로젝트 코드에 붙어 있어 템플릿에는 넣지 않았습니다.
 
 ## Eval
 

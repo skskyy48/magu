@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.9] - 2026-12-08
+
+### Added
+
+- 고친 결함을 검사나 규칙으로 남기는 교훈 절차(`.agents/LESSONS.md`)
+  - 실제 프로젝트의 fix 커밋 41개를 분류하니 11개가 같은 종류의 반복이었습니다. 세션 전환 뒤 이전 응답 반영, 계약 밖 응답 수용, 실제 API와 다르게 답하는 E2E 목 같은 결함이었습니다. 그중 응답 검사와 목 형식은 규칙 문서에 이미 한 줄씩 있었는데, 넣은 지 일주일 안에 같은 종류가 다시 나왔습니다.
+  - 결함을 고친 뒤 다음 작업자가 같은 실수를 할지 판단하고, 그렇다면 검사 → 규칙 → 없음 순으로 가장 강한 형태로 남깁니다. 규칙을 어긴 결함이 다시 나오면 검사로 올립니다. `fullstack-feature` Phase 4, `single-layer-change`, `feature-pm`과 루트 `AGENTS.md`에 연결했습니다. 기능 기록 검사(`check-records.mjs`)에 `lessons` 항목을 더해 통합 보고서의 `## 교훈` 절과 반영 위치 파일이 있는지 확인합니다.
+  - 실제 프로젝트에 적용하자 반복된 두 종류를 검사로 바꾸는 과정에서 결함 두 개가 더 드러났습니다. 공용 요청 함수가 응답을 `unknown`으로 돌려주게 바꾸자 응답을 검사하지 않던 로그인 요청이 타입 오류로 걸렸습니다. E2E 목 응답을 OpenAPI와 대조하자 계약에 없는 `503`을 돌려주던 목이 걸렸습니다. 재발 감소는 아직 재지 못했습니다.
+
 ### Changed
 
 - 기능 기록 검사가 TDD 기록의 레드·그린 커밋이 실제로 있는지 확인
@@ -163,7 +172,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.8...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9...HEAD
+[0.9]: https://github.com/skskyy48/magu/compare/v0.8...v0.9
 [0.8]: https://github.com/skskyy48/magu/compare/v0.7...v0.8
 [0.7]: https://github.com/skskyy48/magu/compare/v0.6...v0.7
 [0.6]: https://github.com/skskyy48/magu/compare/v0.5...v0.6

@@ -29,7 +29,7 @@ model: opus
 | `requirements.json` | Phase 0, 승인 전 | 항목, `ac_ids`, `test_steps`(설계에서 확정한 관찰 가능한 결과 포함), `Passes` |
 | `DESIGN_REVIEW.md` | Phase 1 | 현재 상태(`PENDING`·`APPROVED`·`HUMAN_REVIEW_REQUIRED`), 회차별 의견·담당자·통과 조건, `## 수정 대상`·`## 검증 책임` 표, `base_rev`, 승인 파일의 경로·SHA-256 |
 | `BOUNDARY_REVIEW.md` | Phase 2~3 | 회차별 판정·리비전, `redo_count`, `## TDD 기록` 표, `## 범위 밖 변경` 표(`파일 | 이유`), `MANUAL`의 미해결 근거 |
-| `INTEGRATION_REPORT.md` | Phase 4 | 리비전, 구현 범위와 분야별 추가·삭제 줄 수, `## 수정 범위와 커버리지`(수정 대상 검사 결과와 바뀐 줄 커버리지 표), 코드 리뷰 `review_id`·최종 판정·후속 과제, 요구사항별 `통과`·`일부 확인`·`실패`·`미실행` 표, 환경과 명령, 미해결 근거 |
+| `INTEGRATION_REPORT.md` | Phase 4 | 리비전, 구현 범위와 분야별 추가·삭제 줄 수, `## 수정 범위와 커버리지`(수정 대상 검사 결과와 바뀐 줄 커버리지 표), 코드 리뷰 `review_id`·최종 판정·후속 과제, `## 교훈`(고친 발견마다 [교훈 남기기](../LESSONS.md) 판단), 요구사항별 `통과`·`일부 확인`·`실패`·`미실행` 표, 환경과 명령, 미해결 근거 |
 
 Phase 4에서는 `통과` 항목만 `Passes=true`로 바꾸고 `node .agents/scripts/check-traceability.mjs`를 실행한다.
 

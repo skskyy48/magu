@@ -44,9 +44,10 @@ description: >-
 
 1. 변경 범위가 요청과 맞는지 `git diff`로 확인한다. 요청과 관련 없는 정리는 넣지 않는다.
 2. `node .agents/scripts/check-test-gates.mjs --base HEAD`로 테스트 약화 표시를 확인한다. 표시마다 정당한 이유를 보고에 적고, 이유를 댈 수 없으면 되돌린다.
-3. 코드 리뷰를 받는다. Codex는 [`code-review`](../code-review/SKILL.md) 스킬을, Claude Code는 내장 `/code-review`를 쓴다. 지적을 고치면 관련 테스트를 다시 실행한다.
-4. `git diff --check HEAD`를 실행하고 훅이 보고한 실패를 고친다.
-5. 이미 머지된 기능의 결함을 고친 커밋은 `fix(<기능 slug>): ...`로 쓴다. slug는 `_workspace/features/`의 폴더 이름이다. [머지 뒤 수정](../../../AGENTS.md#작업-원칙)
+3. 버그를 고쳤으면 [교훈 남기기](../../LESSONS.md)로 같은 종류의 실수가 다시 생길지 판단한다. 검사나 규칙이 필요하면 이 변경에 함께 넣어 리뷰를 받는다.
+4. 코드 리뷰를 받는다. Codex는 [`code-review`](../code-review/SKILL.md) 스킬을, Claude Code는 내장 `/code-review`를 쓴다. 지적을 고치면 관련 테스트를 다시 실행한다.
+5. `git diff --check HEAD`를 실행하고 훅이 보고한 실패를 고친다.
+6. 이미 머지된 기능의 결함을 고친 커밋은 `fix(<기능 slug>): ...`로 쓴다. slug는 `_workspace/features/`의 폴더 이름이다. [머지 뒤 수정](../../../AGENTS.md#작업-원칙)
 
 `_workspace/features/` 기록은 만들지 않는다. 고친 기능의 기존 기록도 바꾸지 않는다.
 
@@ -58,3 +59,4 @@ description: >-
 - 화면으로 확인한 항목, 확인하지 못한 항목
 - 테스트 약화 표시와 각 표시의 이유
 - 코드 리뷰 결과와 반영 여부
+- 교훈 판단: 다시 생길지, 고른 형태(검사·규칙·없음)와 반영 위치

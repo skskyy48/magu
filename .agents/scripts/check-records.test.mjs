@@ -43,6 +43,7 @@ const run = (dir) => {
 
 const design = "# 설계 검토\n\n상태: APPROVED\n\n## 수정 대상\n\n| 요구사항 ID | 파일#심볼 | 구분 | 이유 |\n|---|---|---|---|\n| a-001 | `web/a.ts` | 기존 | - |\n";
 const coverage = "## 수정 범위와 커버리지\n\n수정 대상 검사 통과 (diff, 대상 1개, 경고 0건)\n\n| 파일 | 바뀐 실행 줄 | 덮임 | 안 덮인 줄 |\n|---|---|---|---|\n| `web/a.ts` | 2 | 2 | - |\n";
+const lessons = "## 교훈\n\n없음. 경계 검증과 코드 리뷰에서 고친 발견이 없다.\n";
 const reviewLink = "코드 리뷰 `a-1234567` · **승인**. [리뷰 결과](../../reviews/a-1234567/REVIEW_REPORT.md)\n";
 const feature = (slug, integration, extra = {}) => ({
   [`_workspace/features/${slug}/DESIGN_REVIEW.md`]: design,
@@ -56,18 +57,18 @@ const reviewFile = {
 };
 
 test("리뷰 보고서 링크와 커버리지 절이 있으면 통과한다", () => {
-  const dir = repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, reviewFile));
+  const dir = repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`, reviewFile));
   const r = run(dir);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /기능 기록 검사 통과: 대상 1개/);
 });
 
 test("리뷰 보고서 링크가 없거나 가리키는 파일이 없으면 실패한다", () => {
-  let r = run(repo(feature("a", `# 통합\n\n코드 리뷰는 리더 자체 검토로 대신했다.\n\n${coverage}`)));
+  let r = run(repo(feature("a", `# 통합\n\n코드 리뷰는 리더 자체 검토로 대신했다.\n\n${coverage}\n${lessons}`)));
   assert.equal(r.code, 1);
   assert.match(r.out, /a: 코드 리뷰 보고서 링크가 없음/);
 
-  r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`)));
+  r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`)));
   assert.equal(r.code, 1);
   assert.match(r.out, /a: 리뷰 보고서가 없음: _workspace\/reviews\/a-1234567\/REVIEW_REPORT\.md/);
 });
@@ -113,7 +114,7 @@ const tdd = (rows) =>
   `# 경계 검증\n\n## TDD 기록\n\n| 요구사항 ID | 테스트 | 레드 리비전·실패 요약 | 그린 리비전 |\n| --- | --- | --- | --- |\n${rows
     .map((r) => `| ${r.join(" | ")} |`)
     .join("\n")}\n\n## 범위 밖 변경\n`;
-const integrated = (extra) => feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, { ...fullReview, ...extra });
+const integrated = (extra) => feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`, { ...fullReview, ...extra });
 
 test("리뷰어 네 명이 모두 있고 TDD 기록이 커밋 리비전이면 통과한다", () => {
   const r = run(
@@ -131,12 +132,12 @@ test("리뷰어 네 명이 모두 있고 TDD 기록이 커밋 리비전이면 �
 
 test("리뷰 보고서에 빠진 리뷰어가 있으면 실패하고, 검토 미완료로 판정했으면 통과한다", () => {
   const single = { "_workspace/reviews/a-1234567/REVIEW_REPORT.md": "# 코드 리뷰 (code-reviewer 단독)\n\n## 최종 판정: 수정 권장\n" };
-  let r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, { ...reviewFile, ...single })));
+  let r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`, { ...reviewFile, ...single })));
   assert.equal(r.code, 1);
   assert.match(r.out, /a: 리뷰 보고서에 빠진 리뷰어: static-analyzer, design-reviewer, security-auditor/);
 
   const partial = { "_workspace/reviews/a-1234567/REVIEW_REPORT.md": "# 코드 리뷰 (code-reviewer 단독)\n\n## 최종 판정: 검토 미완료\n" };
-  r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, { ...reviewFile, ...partial })));
+  r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`, { ...reviewFile, ...partial })));
   assert.equal(r.code, 0, r.out);
 });
 
@@ -187,5 +188,45 @@ test("TDD 기록에 함께 적은 blob·트리 해시는 리비전으로 보지 
     "_workspace/features/a/BOUNDARY_REVIEW.md": tdd([["`a-001`", "`ATest`", `\`${git(dir, "rev-parse", "HEAD~1")}\` 단언 실패`, `\`${git(dir, "rev-parse", "HEAD")}\`, 테스트 blob \`${blob}\` 일치`]]),
   });
   const r = run(dir);
+  assert.equal(r.code, 0, r.out);
+});
+
+const lessonTable = (rows) =>
+  `## 교훈\n\n| 발견 | 다시 생길까 | 형태 | 반영 위치 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`;
+const withLessons = (section, extra = {}) => feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${section}`, { ...reviewFile, ...extra });
+
+test("교훈 절이 없거나 비어 있으면 실패한다", () => {
+  let r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, reviewFile)));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: `## 교훈` 절이 없음/);
+
+  r = run(repo(withLessons("## 교훈\n\n")));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: `## 교훈` 절이 비어 있음/);
+});
+
+test("교훈 표의 검사·규칙 행은 저장소에 있는 반영 위치를 가리켜야 한다", () => {
+  const rows = [
+    ["목이 401 대신 200", "생긴다: 목을 손으로 쓴다", "검사", "`web/contract.ts`"],
+    ["세션 전환 뒤 이전 응답 반영", "생긴다", "규칙", "`web/AGENTS.md#요청`"],
+    ["오타", "안 생긴다: 한 번뿐인 실수", "없음", "-"],
+  ];
+  let r = run(repo(withLessons(lessonTable(rows), { "web/contract.ts": "", "web/AGENTS.md": "" })));
+  assert.equal(r.code, 0, r.out);
+
+  r = run(repo(withLessons(lessonTable(rows), { "web/AGENTS.md": "" })));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: 교훈 "목이 401 대신 200"의 반영 위치가 저장소에 없음: web\/contract\.ts/);
+
+  r = run(repo(withLessons(lessonTable([["목이 401 대신 200", "생긴다", "메모", "-"]]))));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: 교훈 "목이 401 대신 200"의 형태가 검사·규칙·없음이 아님/);
+});
+
+test("기준 파일에 lessons를 적은 기능은 교훈 절을 요구하지 않는다", () => {
+  const r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}`, {
+    ...reviewFile,
+    ".agents/scripts/records-baseline.json": JSON.stringify({ a: ["lessons"] }),
+  })));
   assert.equal(r.code, 0, r.out);
 });

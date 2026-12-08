@@ -10,7 +10,9 @@
 //               행(바꾸지 않는 동작의 회귀 테스트)은 레드 리비전을 요구하지 않는다. 적은 커밋은 저장소에 있고
 //               HEAD 기록에 들어 있어야 한다. 기능 브랜치를 squash하거나 다시 써서 레드·그린 커밋이 사라지면 실패한다.
 //               함께 적은 blob·트리 해시는 리비전으로 보지 않는다.
-// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd"] }`처럼 적어 경고로만 알린다.
+//   lessons  — 통합 보고서에 내용이 있는 `## 교훈` 절이 있다. 표(`발견 | 다시 생길까 | 형태 | 반영 위치`)를 쓰면 형태는
+//               검사·규칙·없음 중 하나이고, 검사·규칙 행의 반영 위치는 저장소에 있는 파일이다. [교훈 남기기](../LESSONS.md)
+// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd", "lessons"] }`처럼 적어 경고로만 알린다.
 // 사용: node .agents/scripts/check-records.mjs [--root <저장소>]
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -24,14 +26,12 @@ const featuresDir = join(root, "_workspace", "features");
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : null);
 const baseline = JSON.parse(read(join(root, ".agents", "scripts", "records-baseline.json")) ?? "{}");
 
-// `## TDD 기록` 아래 첫 표의 데이터 행을 셀 배열로 돌려준다.
-function tddRows(md) {
-  const lines = md.split("\n");
-  const start = lines.findIndex((l) => l.trim() === "## TDD 기록");
-  if (start < 0) return null;
+// 절 본문에서 첫 표의 데이터 행을 셀 배열로 돌려준다.
+// 보고서에서 `## <제목>` 절의 본문을 돌려준다. 절이 없으면 null이다.
+const section = (md, title) => md.match(new RegExp(`^## ${title}\\s*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1] ?? null;
+function sectionRows(text) {
   const rows = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^#{1,2} /.test(line)) break;
+  for (const line of text.split("\n")) {
     if (!line.trim().startsWith("|")) {
       if (rows.length) break;
       continue;
@@ -96,7 +96,8 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
   }
 
   const boundary = read(join(dir, "BOUNDARY_REVIEW.md"));
-  const rows = boundary && tddRows(boundary);
+  const tddSection = boundary ? section(boundary, "TDD 기록") : null;
+  const rows = tddSection === null ? null : sectionRows(tddSection);
   if (!rows?.length) problem("tdd", "`BOUNDARY_REVIEW.md`에 `## TDD 기록` 표가 없음");
   for (const [id, , red = "", green = ""] of rows ?? []) {
     const redProblem = /^회귀 방지/.test(red) ? null : revisionProblem(red, "레드");
@@ -105,9 +106,23 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
     if (greenProblem) problem("tdd", `TDD 기록 ${id} ${greenProblem}${greenProblem.endsWith("아님") ? ". 통과한 구현을 커밋하고 그 SHA를 적는다" : ""}`);
   }
 
-  const section = report.match(/^## 수정 범위와 커버리지\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
-  if (!section) problem("coverage", "`## 수정 범위와 커버리지` 절이 없음. 수정 대상 검사 결과와 바뀐 줄 커버리지 표를 붙인다");
-  else if (!section[1].trim()) problem("coverage", "`## 수정 범위와 커버리지` 절이 비어 있음");
+  const lessons = section(report, "교훈");
+  if (lessons === null) problem("lessons", "`## 교훈` 절이 없음. 고친 발견마다 다시 생길지 판단해 검사·규칙·없음으로 적거나, 고친 발견이 없으면 `없음`과 이유를 적는다");
+  else if (!lessons.trim()) problem("lessons", "`## 교훈` 절이 비어 있음");
+  for (const [finding, , form = "", place = ""] of lessons ? sectionRows(lessons) : []) {
+    if (!["검사", "규칙", "없음"].includes(form)) {
+      problem("lessons", `교훈 "${finding}"의 형태가 검사·규칙·없음이 아님: ${form}`);
+      continue;
+    }
+    if (form === "없음") continue;
+    const paths = [...place.matchAll(/`([^`#]+)(?:#[^`]*)?`/g)].map((m) => m[1]);
+    if (!paths.length) problem("lessons", `교훈 "${finding}"의 반영 위치가 없음. 고친 검사나 규칙 파일 경로를 적는다`);
+    for (const path of paths) if (!existsSync(join(root, path))) problem("lessons", `교훈 "${finding}"의 반영 위치가 저장소에 없음: ${path}`);
+  }
+
+  const coverage = section(report, "수정 범위와 커버리지");
+  if (coverage === null) problem("coverage", "`## 수정 범위와 커버리지` 절이 없음. 수정 대상 검사 결과와 바뀐 줄 커버리지 표를 붙인다");
+  else if (!coverage.trim()) problem("coverage", "`## 수정 범위와 커버리지` 절이 비어 있음");
 }
 
 for (const w of warnings) console.log(`경고: ${w}`);

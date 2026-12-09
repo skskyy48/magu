@@ -12,7 +12,9 @@
 //               함께 적은 blob·트리 해시는 리비전으로 보지 않는다.
 //   lessons  — 통합 보고서에 내용이 있는 `## 교훈` 절이 있다. 표(`발견 | 다시 생길까 | 형태 | 반영 위치`)를 쓰면 형태는
 //               검사·규칙·없음 중 하나이고, 검사·규칙 행의 반영 위치는 저장소에 있는 파일이다. [교훈 남기기](../LESSONS.md)
-// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd", "lessons"] }`처럼 적어 경고로만 알린다.
+//   brief    — Phase 0 인터뷰 기록 `BRIEF.md`가 있고, `requirements.json` 항목의 `source`가 모두 그 안에 글자 그대로 있다
+//               (공백 차이는 무시). 에이전트가 쓴 파일끼리의 출처 일치만 보며, 사용자가 실제로 그렇게 말했는지는 증명하지 않는다.
+// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd", "lessons", "brief"] }`처럼 적어 경고로만 알린다.
 // 사용: node .agents/scripts/check-records.mjs [--root <저장소>]
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -118,6 +120,22 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
     const paths = [...place.matchAll(/`([^`#]+)(?:#[^`]*)?`/g)].map((m) => m[1]);
     if (!paths.length) problem("lessons", `교훈 "${finding}"의 반영 위치가 없음. 고친 검사나 규칙 파일 경로를 적는다`);
     for (const path of paths) if (!existsSync(join(root, path))) problem("lessons", `교훈 "${finding}"의 반영 위치가 저장소에 없음: ${path}`);
+  }
+
+  const brief = read(join(dir, "BRIEF.md"));
+  if (brief === null) problem("brief", "`BRIEF.md`가 없음. Phase 0 인터뷰의 요청 원문과 문답을 남긴다");
+  else {
+    const flat = (text) => text.replace(/\s+/g, " ").trim();
+    const briefText = flat(brief);
+    let items = [];
+    try {
+      items = JSON.parse(read(join(dir, "requirements.json")) ?? "{}").items ?? [];
+    } catch {
+      // 형식 오류는 check-traceability.mjs가 알린다.
+    }
+    for (const { id, source } of items) {
+      if (typeof source === "string" && source.trim() && !briefText.includes(flat(source))) problem("brief", `${id}의 source가 \`BRIEF.md\`에 없음: ${source}`);
+    }
   }
 
   const coverage = section(report, "수정 범위와 커버리지");

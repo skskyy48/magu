@@ -45,7 +45,9 @@ const design = "# 설계 검토\n\n상태: APPROVED\n\n## 수정 대상\n\n| 요
 const coverage = "## 수정 범위와 커버리지\n\n수정 대상 검사 통과 (diff, 대상 1개, 경고 0건)\n\n| 파일 | 바뀐 실행 줄 | 덮임 | 안 덮인 줄 |\n|---|---|---|---|\n| `web/a.ts` | 2 | 2 | - |\n";
 const lessons = "## 교훈\n\n없음. 경계 검증과 코드 리뷰에서 고친 발견이 없다.\n";
 const reviewLink = "코드 리뷰 `a-1234567` · **승인**. [리뷰 결과](../../reviews/a-1234567/REVIEW_REPORT.md)\n";
+const brief = "# 인터뷰\n\n## 요청 원문\n\n홈에 공지 목록을 보여줘.\n\n## 문답\n\n| # | 질문 | 추천 답 | 사용자 답 |\n|---|---|---|---|\n| 1 | 게시된 공지만 보이면 되나요? | 게시된 공지만 최신순으로 보여 준다. | 응 |\n";
 const feature = (slug, integration, extra = {}) => ({
+  [`_workspace/features/${slug}/BRIEF.md`]: brief,
   [`_workspace/features/${slug}/DESIGN_REVIEW.md`]: design,
   [`_workspace/features/${slug}/INTEGRATION_REPORT.md`]: integration,
   ...extra,
@@ -229,4 +231,41 @@ test("기준 파일에 lessons를 적은 기능은 교훈 절을 요구하지 �
     ".agents/scripts/records-baseline.json": JSON.stringify({ a: ["lessons"] }),
   })));
   assert.equal(r.code, 0, r.out);
+});
+
+const requirements = (...sources) => JSON.stringify({ feature: "a", items: sources.map((source, i) => ({ id: `a-00${i + 1}`, ...(source ? { source } : { ac_ids: ["AC-1"] }) })) });
+const integratedReport = `# 통합\n\n${reviewLink}\n${coverage}\n${lessons}`;
+
+test("요구사항의 source가 BRIEF.md의 요청 원문이나 문답에 그대로 있으면 통과한다", () => {
+  const dir = repo(feature("a", integratedReport, {
+    ...reviewFile,
+    "_workspace/features/a/requirements.json": requirements("홈에 공지 목록을 보여줘.", "게시된 공지만   최신순으로 보여 준다.", null),
+  }));
+  const r = run(dir);
+  assert.equal(r.code, 0, r.out);
+});
+
+test("BRIEF.md가 없으면 실패한다", () => {
+  const files = feature("a", integratedReport, reviewFile);
+  delete files["_workspace/features/a/BRIEF.md"];
+  const r = run(repo(files));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: `BRIEF.md`가 없음/);
+});
+
+test("요구사항의 source가 BRIEF.md에 없으면 실패한다", () => {
+  const r = run(repo(feature("a", integratedReport, {
+    ...reviewFile,
+    "_workspace/features/a/requirements.json": requirements("홈에 공지 목록과 알림 배지를 보여줘."),
+  })));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /a: a-001의 source가 `BRIEF.md`에 없음: 홈에 공지 목록과 알림 배지를 보여줘\./);
+});
+
+test("기준 파일에 brief 예외가 있으면 BRIEF.md 누락을 경고로만 알린다", () => {
+  const files = feature("a", integratedReport, { ...reviewFile, ".agents/scripts/records-baseline.json": JSON.stringify({ a: ["brief"] }) });
+  delete files["_workspace/features/a/BRIEF.md"];
+  const r = run(repo(files));
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /경고: a: 기준 파일 예외 \(brief\)/);
 });

@@ -4,10 +4,11 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 
 > **English summary**
 >
-> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature goes through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Each step is owned by one of 13 roles, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a final verdict, and every test must fail before the code that makes it pass is written, with the failing and passing states kept as separate commits. Diffs are scanned for weakened tests (deleted, skipped, or fewer assertions) and flagged for review, and the recorded red/green commits must exist in the main history. After a defect is fixed, the agent decides whether the same mistake could recur and, if so, turns it into a check or a one-line module rule. Both runtimes are generated from the same agent sources in `.agents/`. The stack baseline is Next.js and Spring Boot. Documentation is in Korean.
+> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature starts with an interview that draws out intent the request left unsaid, records it in `BRIEF.md`, and then goes through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Each step is owned by one of 13 roles, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a final verdict, every requirement quotes its source verbatim from `BRIEF.md`, failing integration tests go back to the implementer as a fix, and every test must fail before the code that makes it pass is written, with the failing and passing states kept as separate commits. Diffs are scanned for weakened tests (deleted, skipped, or fewer assertions) and flagged for review, and the recorded red/green commits must exist in the main history. After a defect is fixed, the agent decides whether the same mistake could recur and, if so, turns it into a check or a one-line module rule. Both runtimes are generated from the same agent sources in `.agents/`. The stack baseline is Next.js and Spring Boot. Documentation is in Korean.
 
 ## 특징
 
+- **요청에 쓰지 않은 의도를 먼저 묻습니다.** 요구사항을 쓰기 전에 리더가 추천 답을 붙인 질문으로 사용자를 인터뷰하고, 요구사항의 근거는 그 기록에서만 가져옵니다.
 - **만드는 역할과 확인하는 역할을 나눕니다.** 설계는 `feature-pm`이 승인하고, 구현은 `boundary-verifier`가 계약 기준으로, `code-review`의 리뷰어들이 코드 품질 기준으로 확인합니다. 자기가 만든 결과를 자기가 승인하지 않습니다.
 - **API 계약을 가운데 둡니다.** 프런트엔드와 백엔드가 같은 OpenAPI 계약을 보고, 프런트엔드는 계약으로 만든 MSW 목으로 먼저 진행합니다.
 - **명세부터 정하고(SDD), 테스트가 먼저 실패해야 구현합니다(TDD).** PRD 수용 기준 → 요구사항 → 테스트 태그 → 통합 판정이 ID로 이어지고, 레드와 그린을 각각 커밋으로 남깁니다.
@@ -22,7 +23,7 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 2. `docs/`의 문서 양식을 프로젝트에 맞게 채웁니다. PRD의 `### FR-001.`, `#### AC-001-01.` 같은 제목 형식은 그대로 둡니다.
 3. Codex를 쓴다면 사용자 설정(`~/.codex/config.toml`)에 `features.multi_agent_v2 = true`와 `agents.max_concurrent_threads_per_session = 5`를 넣습니다. 여러 역할을 동시에 띄우는 데 필요합니다. Claude Code는 따로 설정할 것이 없습니다.
 4. 기능 개발을 요청합니다. 예: "fullstack-feature로 게시글 상세 기능을 추가해줘 (PRD FR-002)"
-5. 요구사항이 정리되면 범위를 확인해 줍니다. 설계가 승인되면 한 번 더 멈추고, 직접 확인한 뒤 구현을 진행하는 것을 권합니다.
+5. 리더가 번호와 추천 답을 붙인 질문을 몇 라운드 묻습니다. 추천 답이 맞으면 "응"으로 답하면 됩니다. 요구사항이 정리되면 범위를 확인해 줍니다. 설계가 승인되면 한 번 더 멈추고, 직접 확인한 뒤 구현을 진행하는 것을 권합니다.
 6. 작업이 끝나면 `git diff --check HEAD`로 검사 결과를 확인합니다.
 
 역할을 고쳤다면 `node .agents/scripts/sync-agents.mjs`로 런타임별 파일을 다시 만듭니다.
@@ -70,14 +71,16 @@ Codex와 Claude Code에서 여러 AI 에이전트가 역할을 나눠 풀스택 
 ### 진행 순서와 반복 한도
 
 - **목부터 만들고 순서대로 넘깁니다.** 계약 → 목 → 백엔드 → 경계 확인 → 프런트엔드 순서로 넘기며, 프런트엔드는 실제 백엔드를 기다리지 않고 목으로 먼저 진행합니다.
-- **반복 횟수에 한도를 둡니다.** 설계 검토는 초안을 포함해 3회, 같은 지적의 수정과 설계 재작성은 각각 2회까지입니다.
+- **반복 횟수에 한도를 둡니다.** 설계 검토는 초안을 포함해 3회, 같은 지적의 수정과 설계 재작성은 각각 2회까지입니다. 통합 테스트에서 실패한 요구사항을 구현자에게 돌려보내는 것도 같은 요구사항당 2회까지입니다.
 
 ### 사람에게 확인받는 지점
 
+- **요구사항을 쓰기 전** — 리더가 사용자를 인터뷰합니다. 왜 필요한지, 성공하면 무엇이 보이는지, 일부러 빼는 것, 비었거나 실패했을 때, 참고할 화면을 한 번씩 다룹니다. 질문은 라운드 3회, 모두 12개까지이고 묻지 못한 것은 추천 답을 기본값으로 `## 미결정`에 남깁니다. 비었거나 실패했을 때의 추천 답은 늘 기존 동작이라, 인터뷰가 요청하지 않은 재시도나 오프라인 처리를 끌어오지 않습니다.
 - **요구사항을 정리했을 때** — 요구사항과 근거, 범위에서 뺀 후보(`out_of_scope`)를 보여 주고 확인을 받은 뒤 설계로 넘어갑니다. 범위가 부풀면 뒤의 설계, 리뷰, 테스트가 모두 그 범위를 기준으로 삼기 때문에 가장 앞에서 한 번 막습니다.
 - **근거가 부족한 큰 결정이 있을 때** — 사용자 요청이나 기존 합의로 정할 수 없는데 기존 동작, 데이터, 권한처럼 영향이 큰 결정은 그 결정만 사람에게 묻습니다. 확정된 범위는 계속 진행하고, 답을 기다리는 항목과 그에 의존하는 작업만 멈춥니다.
 - **설계가 승인됐을 때** — 구현에 들어가기 전에 한 번 멈추고 직접 확인하는 것을 권합니다.
 - **설계 검토가 한도에 닿았을 때** — `HUMAN_REVIEW_REQUIRED`로 멈추고, 구현을 열지 않습니다.
+- **같은 테스트 실패를 두 번 고쳐도 통과하지 못할 때** — `실패`로 보고서에 남기고 사람이 결정합니다.
 - **설계를 두 번 다시 해도 맞지 않을 때** — `MANUAL`로 표시하고, 요구사항 자체를 사람이 다시 정합니다.
 - **코드 리뷰의 수정안** — 요청했을 때만 만들고, 바로 적용하지 않고 diff로 제안합니다.
 
@@ -122,7 +125,7 @@ PRD (FR·AC)  →  requirements.json  →  승인된 설계 (API·UI·DB)  →  
 
 ### 명세에 없는 동작은 만들지 않습니다
 
-요구사항은 사용자 요청에서 시작합니다. 리더는 첫 배정에 사용자 요청 원문과 확정된 범위, 그 근거를 함께 넘기고, PM은 요구사항을 쓸 때 이 근거와 대조해 확정된 범위만 담습니다. 항목마다 `source`(사용자 요청 원문 문장)나 PRD 수용 기준 ID를 근거로 달고, 근거를 댈 수 없는 후보는 `out_of_scope`로 뺍니다. 사용자가 요청하지 않은 재시도, 응답 유실, 동시성, 오프라인 처리는 새 요구사항으로 만들지 않고 기존 시스템의 동작만 재사용합니다.
+요구사항은 사용자 요청과 인터뷰에서 시작합니다. 리더는 인터뷰 기록 `BRIEF.md`와 확정된 범위, 그 근거를 PM에게 넘기고, PM은 요구사항을 쓸 때 이 근거와 대조해 확정된 범위만 담습니다. 항목마다 `source`(`BRIEF.md`에 있는 문장을 글자 그대로)나 PRD 수용 기준 ID를 근거로 달고, 근거를 댈 수 없는 후보는 `out_of_scope`로 뺍니다. 사용자가 요청하지 않은 재시도, 응답 유실, 동시성, 오프라인 처리는 새 요구사항으로 만들지 않고 기존 시스템의 동작만 재사용합니다.
 
 설계의 모든 동작에는 요구사항 ID가 붙어야 하고, 그 동작이 해당 요구사항의 범위 안에 있어야 합니다. ID를 붙일 수 없거나 범위를 벗어난 동작이 나오면 설계자가 임의로 넣지 않고 PM에게 범위 문제로 올립니다. 범위를 벗어난 동작은 설계에서 빼고, 꼭 넣어야 하면 사용자 확인을 다시 받아 요구사항 항목부터 추가합니다. PM은 요구사항에서 설계로, 설계에서 요구사항으로 양쪽을 대조해 빠진 것과 넘친 것을 함께 확인합니다.
 
@@ -170,7 +173,7 @@ PRD (FR·AC)  →  requirements.json  →  승인된 설계 (API·UI·DB)  →  
 
 ### 결함을 고칠 때도 같은 순서를 따릅니다
 
-경계 검증에서 결함이 나와 `FIX`로 돌아와도 바로 고치지 않습니다. 그 결함을 드러내는 테스트를 먼저 추가해 실패를 확인한 뒤 고칩니다. 같은 결함이 다시 생기면 그 테스트가 잡아냅니다.
+경계 검증이나 통합 테스트에서 결함이 나와 `FIX`로 돌아와도 바로 고치지 않습니다. 그 결함을 드러내는 테스트를 먼저 추가해 실패를 확인한 뒤 고칩니다. 같은 결함이 다시 생기면 그 테스트가 잡아냅니다.
 
 ### 고친 결함은 검사나 규칙으로 남깁니다
 

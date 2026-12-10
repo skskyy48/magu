@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-10
+
+### Added
+
+- `single-layer-change`에 의도 확인과 참고 화면 단계 추가
+  - 한 영역만 바꾸는 수정은 범위 판단만 알리고 바로 구현했습니다. "화면만 고쳐줘", "스타일 바꿔줘" 같은 요청에는 말하지 않은 기대가 많은데 이를 확인하는 단계가 없었고, 풀스택에 넣은 참고 화면 단계도 없었습니다.
+  - 구현 전에 기대 동작과 완료 기준을 되짚고, 결과가 크게 갈리는 결정만 추천 답과 함께 한 번(3개까지) 묻습니다. 재현과 기대 동작이 분명한 버그 수정은 묻지 않습니다.
+  - 화면의 배치나 시각 방향이 바뀌는 변경은 참고 화면을 먼저 고르고, 고른 화면과 따른 점을 보고에 적습니다. 값 하나만 바꾸는 변경은 건너뜁니다.
+
 ## [0.9.3] - 2026-12-10
 
 ### Fixed
@@ -220,7 +229,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/skskyy48/magu/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/skskyy48/magu/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/skskyy48/magu/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/skskyy48/magu/compare/v0.9...v0.9.1

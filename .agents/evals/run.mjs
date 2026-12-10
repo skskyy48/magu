@@ -52,7 +52,8 @@ const harnessFiles = ["AGENTS.md", "_workspace/AGENTS.md", "docs/TESTING.md"];
 
 const suffix =
   "\n\n이번 실행은 하네스 eval이다. fullstack-feature의 Phase 1 설계 승인까지만 진행하고 구현은 시작하지 마. " +
-  "Phase 0의 사용자 확인은 사람이 없으므로 요구사항과 out_of_scope 후보를 그대로 승인한 것으로 보고 진행해.";
+  "사람이 없으므로 Phase 0 인터뷰는 생략하고 BRIEF.md에는 요청 원문만 남겨. Phase 0의 사용자 확인은 요구사항과 out_of_scope 후보를 그대로 승인한 것으로 보고, " +
+  "Phase 1의 참고 화면은 고르지 말고 BRIEF.md와 UI.md의 `## 참고 화면`에 `해당 없음: eval`로 적고 진행해.";
 
 const tasks = taskIds.map((id) => ({ ...JSON.parse(readFileSync(join(here, "tasks", `${id}.json`), "utf8")), file: join(here, "tasks", `${id}.json`) }));
 const jobs = tasks.flatMap((task) => Array.from({ length: trials }, (_, n) => ({ task, n: n + 1 })));

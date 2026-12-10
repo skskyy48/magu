@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-10
+
+### Fixed
+
+- eval 실행 지시에 인터뷰·참고 화면 생략 추가
+  - v0.9.1부터 리더가 Phase 0에서 사용자를 인터뷰하고, v0.9.2부터 설계 전에 참고 화면을 고르게 합니다. eval은 사람 없이 `codex exec`로 돌아서 질문에 답할 사람이 없었습니다.
+  - eval에서는 인터뷰를 생략해 `BRIEF.md`에 요청 원문만 남기고, 참고 화면은 `해당 없음: eval`로 둡니다. 추천 답을 자동 수락하면 요구사항 수가 늘어 이전 결과와 비교할 수 없어 택하지 않았습니다.
+
 ## [0.9.2] - 2026-12-10
 
 ### Added
@@ -212,7 +220,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/skskyy48/magu/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/skskyy48/magu/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/skskyy48/magu/compare/v0.9...v0.9.1
 [0.9]: https://github.com/skskyy48/magu/compare/v0.8...v0.9

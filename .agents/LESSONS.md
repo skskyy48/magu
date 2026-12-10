@@ -6,6 +6,7 @@
 
 - `fullstack-feature` Phase 3에서 경계 검증이 `FIX`·`REDO`로 돌려보낸 결함과, Phase 4 코드 리뷰의 확정 발견을 고친 뒤. PM이 통합 보고서를 쓸 때 판단한다.
 - `single-layer-change`로 버그를 고친 뒤. 특히 이미 머지된 기능을 고치는 `fix(<slug>)` 커밋을 만들 때.
+- [하네스 회고](skills/harness-retro/SKILL.md)에서 기능 여러 개에 걸쳐 반복된 하네스 마찰을 찾았을 때. 같은 판단을 쓰되 반영 위치는 모듈 `AGENTS.md`가 아니라 하네스 스크립트, `SKILL.md`, 역할 원본, `PROTOCOL.md`다. 기록은 `_workspace/retros/`에 남긴다.
 
 ## 판단
 
@@ -31,4 +32,4 @@
 | 문구 오타 | 안 생긴다: 저장소에 원인이 없다 | 없음 | - |
 ```
 
-`node .agents/scripts/check-records.mjs`가 이 절이 있는지, 형태가 검사·규칙·없음 중 하나인지, 검사·규칙 행이 저장소에 있는 파일을 가리키는지 확인한다. `single-layer-change`는 기능 기록을 만들지 않으므로 같은 판단을 작업 보고에 적는다.
+`node .agents/scripts/check-records.mjs`가 이 절이 있는지, 형태가 검사·규칙·없음 중 하나인지, 검사·규칙 행이 저장소에 있는 파일을 가리키는지, 다시 생긴다고 판단한 행을 `없음`으로 두지 않았는지 확인한다. `single-layer-change`는 기능 기록을 만들지 않으므로 같은 판단을 작업 보고에 적는다.

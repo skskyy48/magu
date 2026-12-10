@@ -6,7 +6,7 @@
 
 | 대상 | 원본 | Codex | Claude Code |
 |---|---|---|---|
-| 스킬 | `.agents/skills/<name>/` | 같은 경로를 읽는다 | `.claude/skills/<name>` → 원본 심볼릭 링크. `fullstack-feature`, `single-layer-change`를 연결한다. |
+| 스킬 | `.agents/skills/<name>/` | 같은 경로를 읽는다 | `.claude/skills/<name>` → 원본 심볼릭 링크. `fullstack-feature`, `single-layer-change`, `harness-retro`를 연결한다. |
 | 에이전트 | `.agents/agents/<name>.md` | `.codex/agents/<name>.toml` (생성) | `.claude/agents/<name>.md` (생성) |
 | 훅 스크립트 | `.agents/hooks/` | `.codex/hooks.json` | `.claude/settings.json` |
 

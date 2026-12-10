@@ -155,3 +155,49 @@ test("diff 모드: base_rev가 없으면 실패한다", () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /base_rev가 없음/);
 });
+
+// 실제 프로젝트 회고에서: 테스트·픽스처·설정·export·승인 계약·리뷰 보고서가 범위 밖 표를 채워 실제 범위 밖 변경을 묻었다.
+test("diff 모드: 기능과 함께 바뀌는 동반 파일은 표 밖 변경으로 세지 않고 개수만 알린다", () => {
+  const { dir, base } = repo();
+  write(dir, {
+    "_workspace/features/a/DESIGN_REVIEW.md": review(rows, base),
+    "_workspace/features/a/API.openapi.yaml": "openapi: 3.1.0\n",
+    "frontend/tests/e2e/restart.spec.ts": "test\n",
+    "backend/src/test/java/a/RoundFixture.java": "class RoundFixture {}\n",
+    "backend/src/test/resources/db/fixtures/a.sql": "select 1;\n",
+    "frontend/playwright.config.ts": "export default {};\n",
+    "frontend/playwright.storybook.config.ts": "export default {};\n",
+    "frontend/src/shared/api/index.ts": "export * from './a';\n",
+    "contracts/openapi.yaml": "openapi: 3.1.0\n",
+    "_workspace/reviews/a-r1/REVIEW_REPORT.md": "# 리뷰\n",
+  });
+  commit(dir);
+  const r = run(dir);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /동반 파일 8개는 표 대조에서 뺐다/);
+});
+
+test("diff 모드: 승인 계약이 없는 기능의 contracts 변경은 표 밖 변경이다", () => {
+  const { dir, base } = repo();
+  write(dir, { "_workspace/features/a/DESIGN_REVIEW.md": review(rows, base), "contracts/openapi.yaml": "openapi: 3.1.0\n" });
+  commit(dir);
+  const r = run(dir);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /표 밖 변경: contracts\/openapi\.yaml/);
+});
+
+// 실제 프로젝트 회고에서: 범위 기본값 규칙이 있는데도 설계자가 요구사항 밖 재시도·복구 경로를 넣어 반려됐다.
+test("설계 모드: 요구사항 ID 없이 재시도·복구·오프라인·동시성을 다루는 설계 줄을 경고한다", () => {
+  const { dir } = repo();
+  write(dir, {
+    "_workspace/features/a/DESIGN_REVIEW.md": review(rows),
+    "_workspace/features/a/UI.md":
+      "# UI\n\n- 실패하면 3초 뒤 자동으로 재시도한다.\n- a-002: 재시도 버튼은 기존 오류 화면의 것을 쓴다.\n- 새 재시도 경로는 넣지 않는다.\n",
+    "_workspace/features/a/DB.md": "# DB\n\n롤백된 턴의 사용량을 넣는 복구 경로를 둔다.\n\n## 적용·검증·복구\n\n- 적용이 실패하면 롤백 뒤 복구한다.\n",
+  });
+  const r = run(dir, "--design");
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /경고: 요구사항 ID 없는 재시도·복구 설계 UI\.md:3/);
+  assert.match(r.out, /경고: 요구사항 ID 없는 재시도·복구 설계 DB\.md:3/);
+  assert.doesNotMatch(r.out, /UI\.md:[45]/);
+});

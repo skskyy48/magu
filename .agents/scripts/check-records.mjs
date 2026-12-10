@@ -11,10 +11,12 @@
 //               HEAD 기록에 들어 있어야 한다. 기능 브랜치를 squash하거나 다시 써서 레드·그린 커밋이 사라지면 실패한다.
 //               함께 적은 blob·트리 해시는 리비전으로 보지 않는다.
 //   lessons  — 통합 보고서에 내용이 있는 `## 교훈` 절이 있다. 표(`발견 | 다시 생길까 | 형태 | 반영 위치`)를 쓰면 형태는
-//               검사·규칙·없음 중 하나이고, 검사·규칙 행의 반영 위치는 저장소에 있는 파일이다. [교훈 남기기](../LESSONS.md)
+//               검사·규칙·없음 중 하나이고, 검사·규칙 행의 반영 위치는 저장소에 있는 파일이다. 다시 생긴다고 판단한 행은
+//               형태가 `없음`일 수 없다. [교훈 남기기](../LESSONS.md)
+//   reference — `UI.md`가 있는 기능은 내용이 있는 `## 참고 화면` 절을 둔다. 화면을 바꾸지 않으면 `해당 없음: <이유>`를 적는다.
 //   brief    — Phase 0 인터뷰 기록 `BRIEF.md`가 있고, `requirements.json` 항목의 `source`가 모두 그 안에 글자 그대로 있다
 //               (공백 차이는 무시). 에이전트가 쓴 파일끼리의 출처 일치만 보며, 사용자가 실제로 그렇게 말했는지는 증명하지 않는다.
-// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd", "lessons", "brief"] }`처럼 적어 경고로만 알린다.
+// 이 검사 이전에 머지된 기능의 누락은 records-baseline.json에 `{ "<slug>": ["review", "coverage", "reviewers", "tdd", "lessons", "brief", "reference"] }`처럼 적어 경고로만 알린다.
 // 사용: node .agents/scripts/check-records.mjs [--root <저장소>]
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -111,12 +113,15 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
   const lessons = section(report, "교훈");
   if (lessons === null) problem("lessons", "`## 교훈` 절이 없음. 고친 발견마다 다시 생길지 판단해 검사·규칙·없음으로 적거나, 고친 발견이 없으면 `없음`과 이유를 적는다");
   else if (!lessons.trim()) problem("lessons", "`## 교훈` 절이 비어 있음");
-  for (const [finding, , form = "", place = ""] of lessons ? sectionRows(lessons) : []) {
+  for (const [finding, recurs = "", form = "", place = ""] of lessons ? sectionRows(lessons) : []) {
     if (!["검사", "규칙", "없음"].includes(form)) {
       problem("lessons", `교훈 "${finding}"의 형태가 검사·규칙·없음이 아님: ${form}`);
       continue;
     }
-    if (form === "없음") continue;
+    if (form === "없음") {
+      if (/^생긴다/.test(recurs)) problem("lessons", `교훈 "${finding}"은 다시 생긴다고 판단했는데 형태가 없음. 검사나 규칙으로 남기거나, 이미 막는 검사가 있으면 "안 생긴다"와 그 검사를 적는다`);
+      continue;
+    }
     const paths = [...place.matchAll(/`([^`#]+)(?:#[^`]*)?`/g)].map((m) => m[1]);
     if (!paths.length) problem("lessons", `교훈 "${finding}"의 반영 위치가 없음. 고친 검사나 규칙 파일 경로를 적는다`);
     for (const path of paths) if (!existsSync(join(root, path))) problem("lessons", `교훈 "${finding}"의 반영 위치가 저장소에 없음: ${path}`);
@@ -136,6 +141,13 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
     for (const { id, source } of items) {
       if (typeof source === "string" && source.trim() && !briefText.includes(flat(source))) problem("brief", `${id}의 source가 \`BRIEF.md\`에 없음: ${source}`);
     }
+  }
+
+  const ui = read(join(dir, "UI.md"));
+  if (ui !== null) {
+    const references = section(ui, "참고 화면");
+    if (references === null) problem("reference", "`UI.md`에 `## 참고 화면` 절이 없음. 설계 전에 고른 참고 화면과 따를 점을 적거나, 화면을 바꾸지 않으면 `해당 없음: <이유>`를 적는다");
+    else if (!references.trim()) problem("reference", "`UI.md`의 `## 참고 화면` 절이 비어 있음");
   }
 
   const coverage = section(report, "수정 범위와 커버리지");

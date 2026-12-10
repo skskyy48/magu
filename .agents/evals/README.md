@@ -82,6 +82,15 @@ node .agents/evals/run-role.mjs --role boundary-verifier --harness <rev> --trial
 4. `codex exec`로 과제의 요청 원문에 eval 지시를 붙여 실행한다. Phase 0의 사용자 확인은 사람이 없으므로 자동 승인한다.
 5. `grade.mjs`가 새로 생긴 `_workspace/features/<slug>/`를 채점한다.
 
+## 실제 기능 기록 집계
+
+eval은 같은 과제를 다시 돌려 비교하고, `node .agents/scripts/feature-stats.mjs`는 실제로 만든 기능의 기록을 하네스 시기별로 모은다. 요구사항 수와 근거, 설계 반려, 경계 검증의 `FIX`·`REDO`, 테스트 `FIX`, 리뷰·커버리지 기록, 범위 밖 변경과 머지 뒤 `fix` 커밋을 기능별·시기별 표로 낸다. [하네스 회고](../skills/harness-retro/SKILL.md)는 이 표의 0이 아닌 칸에서 시작한다.
+
+- 시기는 기록이 처음 커밋된 시점에 들어 있던 하네스 변경으로 나눈다. 템플릿에는 시기가 없다. 하네스 규칙을 바꿔 머지하면 스크립트의 `defaultEras`에 그 머지 커밋을 더한다.
+- 설계 반려는 `DESIGN_REVIEW.md`에서 `CHANGES_REQUESTED`로 끝난 회차 수다. 테스트 `FIX`는 `INTEGRATION_REPORT.md`의 `테스트 FIX <n>회`를 더한 값이다.
+- 머지 뒤 `fix`는 커밋의 scope나 메시지에 기능 slug가 있는 것만 센다. 파일이 겹치는지로 추정하면 다른 기능의 수정이 섞인다.
+- 통합 판정은 거의 항상 통과로 나와서 품질 신호로 쓰기 어렵다. 경계 `FIX`와 머지 뒤 `fix`를 함께 본다.
+
 ## 지표
 
 | 열 | 뜻 | 통과 조건 |

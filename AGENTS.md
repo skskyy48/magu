@@ -69,6 +69,7 @@ Codex와 Claude Code는 같은 원본을 사용한다. 원본은 `.agents/`에 �
 | [`fullstack-feature`](.agents/skills/fullstack-feature/SKILL.md) | 기능 요구사항 분석, API·UI·DB 설계 승인, 목 우선 구현, 경계 검증, 코드 리뷰와 E2E 통합 보고 | Codex, Claude Code |
 | [`single-layer-change`](.agents/skills/single-layer-change/SKILL.md) | 백엔드·프런트엔드·스타일·DB 중 한 영역만 바꾸는 수정과 버그 수정의 TDD와 코드 리뷰 | Codex, Claude Code |
 | [`code-review`](.agents/skills/code-review/SKILL.md) | Git 변경 검토, 발견 교차 검증, 수정안 제안과 재검토 | Codex, Claude Code(원본 파일로 실행) |
+| [`harness-retro`](.agents/skills/harness-retro/SKILL.md) | 여러 기능에 걸친 하네스 마찰을 기능 기록과 사용자 문답으로 찾아 승인받은 것만 검사·규칙으로 반영 | Codex, Claude Code |
 | [`agent-creator`](.agents/skills/agent-creator/SKILL.md) | 에이전트 원본의 작성과 수정 | Codex |
 
 - **스킬** — `.agents/skills/`가 원본이다. `.claude/skills/`는 Claude Code에서 쓰는 스킬만 원본에 심볼릭 링크로 연결한다.

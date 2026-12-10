@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // 기능의 `DESIGN_REVIEW.md` `## 수정 대상` 표를 코드와 diff에 대조한다.
 //   --design  설계 승인 전. `기존` 행의 파일·심볼이 현재 코드에 있는지, `신규` 행에 이유가 있고 아직 없는 심볼인지 본다.
+//             설계 파일에서 요구사항 ID 없이 재시도·복구·오프라인·동시성을 다루는 줄을 경고한다(범위 기본값). 하지 않는다는 줄은 뺀다.
 //   기본      구현 후. `base_rev..head`에서 바뀐 파일이 표나 `BOUNDARY_REVIEW.md`의 `## 범위 밖 변경` 표에 있는지 본다.
 //             새로 생긴 export·public 선언이 표에 없거나 `신규` 행이 생기지 않았으면 경고한다(정규식 기반이라 참고 신호).
 //             표에 `#심볼` 없이 파일 단위로 올린 파일과 스타일 파일(.css.ts)의 export는 경고하지 않고, 경고는 파일별로 묶는다.
+//             테스트·픽스처, Playwright 설정, `shared/api/index.ts`, 리뷰 보고서와 승인 계약이 있는 기능의 `contracts/openapi.yaml`은
+//             기능과 함께 바뀌는 동반 파일로 보고 표에 대조하지 않는다. 범위 밖 표에는 실제로 범위 밖인 변경만 남긴다.
 // 실패(종료 코드 1): 설계 모드의 잘못된 행, diff 모드의 사유 없는 표 밖 파일. 경고는 종료 코드에 영향을 주지 않는다.
 // 사용: node .agents/scripts/check-scope.mjs <slug> [--design] [--base <rev>] [--head <rev>] [--root <저장소>]
 import { spawnSync } from "node:child_process";
@@ -66,12 +69,23 @@ const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const hasSymbol = (text, symbol) => text !== null && new RegExp(`\\b${escape(symbol)}\\b`).test(text);
 const errors = [];
 const warnings = [];
+const notes = [];
+const isTest = (f) => /(^|\/)(tests?|__tests__)\/|\.(spec|test)\.[jt]sx?$|Tests?\.java$/.test(f);
 
 for (const t of targets) {
   if (!["기존", "신규"].includes(t.kind)) errors.push(`${t.id} ${t.file}: 구분은 기존 또는 신규여야 함 (${t.kind || "빈 값"})`);
 }
 
 if (designMode) {
+  const scopeCreep = /재시도|재전송|복구 경로|오프라인|동시성|동시 요청|중복 요청|retry|offline|concurren/i;
+  const declined = /않|없|안 한|빼|범위 밖|out_of_scope|기존|false/;
+  // 설계 문서는 요구사항 ID를 `<slug>-002`나 줄인 `002`로 적는다.
+  const idPattern = new RegExp(`\\b(${escape(slug)}-)?\\d{3}\\b`);
+  for (const name of ["UI.md", "API.openapi.yaml", "DB.md", "migration.sql"]) {
+    (read(`${featureDir}/${name}`) ?? "").split("\n").forEach((line, i) => {
+      if (!/^\s*#/.test(line) && scopeCreep.test(line) && !idPattern.test(line) && !declined.test(line)) warnings.push(`요구사항 ID 없는 재시도·복구 설계 ${name}:${i + 1} — 요구사항 ID를 붙이거나 설계에서 뺀다`);
+    });
+  }
   for (const t of targets) {
     const text = read(t.file);
     if (t.kind === "기존") {
@@ -99,16 +113,29 @@ if (designMode) {
   const listed = new Set(targets.map((t) => t.file));
   // 기능 기록과 에이전트 동기화가 만드는 파일은 대조하지 않는다.
   const generated = (f) => f.startsWith(`${featureDir}/`) || /^\.(codex|claude)\/agents\//.test(f);
+  const approvedContract = read(`${featureDir}/API.openapi.yaml`) !== null;
+  const companion = (f) =>
+    isTest(f) ||
+    /(^|\/)fixtures?\//.test(f) ||
+    /(^|\/)playwright(\.[\w-]+)?\.config\.ts$/.test(f) ||
+    f === "frontend/src/shared/api/index.ts" ||
+    new RegExp(`^_workspace/reviews/${escape(slug)}-[^/]+/`).test(f) ||
+    (approvedContract && f === "contracts/openapi.yaml");
+  let companions = 0;
 
   for (const f of changed) {
     if (generated(f) || listed.has(f)) continue;
+    if (companion(f) && !explained.has(f)) {
+      companions++;
+      continue;
+    }
     if (explained.has(f)) warnings.push(`표 밖 변경(사유 있음): ${f}`);
     else errors.push(`표 밖 변경: ${f} — 되돌리거나 BOUNDARY_REVIEW.md의 \`## 범위 밖 변경\` 표(파일 | 이유)에 사유를 적는다`);
   }
 
   // 새로 추가된 공개 선언. 테스트 파일은 보지 않는다.
   const declared = /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|class|interface|type|enum)\s+(\w+)|public\s+(?:(?:static|final|abstract|sealed)\s+)*(?:(?:class|record|interface|enum)\s+(\w+)|[\w<>[\],.? ]+?\s+(\w+)\s*\())/;
-  const isTest = (f) => /(^|\/)(tests?|__tests__)\/|\.(spec|test)\.[jt]sx?$|Tests?\.java$/.test(f);
+  if (companions) notes.push(`동반 파일 ${companions}개는 표 대조에서 뺐다(테스트·픽스처·설정·export·계약·리뷰 보고서)`);
   const added = new Map();
   let file = null;
   for (const line of git("diff", "-U0", "-M", `${base}..${head}`).stdout.split("\n")) {
@@ -136,6 +163,7 @@ if (designMode) {
   }
 }
 
+for (const n of notes) console.log(n);
 for (const w of warnings) console.log(`경고: ${w}`);
 for (const e of errors) console.error(`실패: ${e}`);
 if (errors.length) process.exit(1);

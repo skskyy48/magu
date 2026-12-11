@@ -30,6 +30,7 @@ src/
 - 함수와 변수 이름에는 하는 일과 다루는 대상을 드러낸다. 복잡한 분기는 의미 있는 이름의 조건과 단순한 `if`·조기 반환으로 읽기 쉽게 표현한다.
 - 중간 전달만 하는 래퍼, 사용처마다 반복하는 상태·분기, 다 쓴 호환 코드는 연결된 호출부를 확인하고 정리한다.
 - `pnpm lint`가 파일 300줄, 함수 150줄, 순환 복잡도 20을 넘으면 실패한다(빈 줄·주석·`*.css.ts` 제외). 넘으면 역할별로 나눈다. 이미 넘던 파일은 `eslint-baseline.json`의 값까지 허용한다. 기준선 파일을 줄였으면 값을 낮추거나 항목을 지우고, 값을 올리지 않는다. 올리면 테스트 약화 검사가 `검사 설정`으로 표시한다.
+- `pnpm check:unused`(knip)는 어디서도 쓰지 않는 파일·export·타입·의존성을 찾고, `pnpm check:duplicates`(jscpd)는 `src`의 중복 줄 비율이 1.5%(`.jscpd.json`)를 넘으면 실패한다. 파일 안에서만 쓰는 export는 knip이 보지 않는다. 새로 걸리면 지우거나 한 곳으로 모으고, 공개 진입점은 실제로 가져가는 항목만 다시 내보낸다. 상한이나 제외를 바꾸면 테스트 약화 검사가 표시한다.
 - 리팩터링 전후에 기존 동작을 검증한다. 변경 검토에서는 관련 파일 전체의 코드량, 상태와 분기의 수, 역할 배치를 함께 본다.
 
 ## 화면과 컴포넌트
@@ -71,5 +72,5 @@ src/
 - 테스트 코드는 `tests/` 아래에 두고, Storybook 스토리(`*.stories.tsx`)는 컴포넌트 옆에 둔다. `unit/`은 Vitest 단위 테스트(`pnpm test:unit`), `e2e/`는 Playwright E2E(`pnpm test:e2e`), `storybook/`은 공용 원자 검사다.
 - E2E는 `mobile`(Pixel 7)과 `desktop` 두 프로젝트에서 실행하고, dev 서버가 아닌 빌드한 서버(`next start`)로 검증한다. `tests/e2e/fixtures/*-mock.ts`의 MSW 서버로 API를 대체한다. 목 응답은 [OpenAPI](../contracts/openapi.yaml)의 형식을 따른다. `*-live.spec.ts`는 실제 백엔드를 대상으로 하며 기능별 환경 플래그(예: `E2E_LIVE_<FEATURE>=1`)가 있을 때만 실행한다.
 - 어느 계층에 테스트를 둘지와 E2E·단위 테스트 작성 규칙은 [테스트 기준](../docs/TESTING.md)을 따른다.
-- 코드 변경 시 `pnpm lint`와 `pnpm typecheck`를 실행한다. 로직을 바꾸면 `pnpm test:unit`, 사용자 흐름을 바꾸면 `pnpm test:e2e`로 해당 동작을 확인한다.
+- 코드 변경 시 `pnpm lint`, `pnpm typecheck`, `pnpm check:unused`, `pnpm check:duplicates`를 실행한다. 두 검사는 `knip`과 `jscpd`를 개발 의존성으로 설치하고 `package.json`에 같은 이름의 스크립트(`knip --no-progress`, `jscpd`)로 둔다. 로직을 바꾸면 `pnpm test:unit`, 사용자 흐름을 바꾸면 `pnpm test:e2e`로 해당 동작을 확인한다.
 - `pnpm test:coverage`(`vitest run tests/unit --coverage`, v8·lcov)는 단위 테스트를 실행하고 `coverage/`에 커버리지 리포트를 만든다. 바뀐 줄이 단위 테스트에 덮였는지는 저장소 루트에서 `node .agents/scripts/diff-coverage.mjs --area frontend`로 확인한다. E2E로만 검증한 코드는 덮이지 않은 것으로 나온다.

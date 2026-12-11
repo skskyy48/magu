@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PostToolUse(Bash) 훅. `git diff --check`를 완료 점검으로 실행하면
-// 프런트엔드 tsc·ESLint, 에이전트 정의 동기화, 요구사항 추적, 기능 기록과 문서 경로를 확인해 결과를 컨텍스트에 넣는다.
+// 프런트엔드 tsc·ESLint·안 쓰는 코드·중복 코드, 에이전트 정의 동기화, 요구사항 추적, 기능 기록과 문서 경로를 확인해 결과를 컨텍스트에 넣는다.
 // Codex(.codex/hooks.json)와 Claude Code(.claude/settings.json)가 같은 스크립트를 호출한다.
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -30,6 +30,8 @@ const frontend = join(root, "frontend");
 const results = [
   run("tsc", frontend, "node_modules/typescript/bin/tsc", ["--noEmit", "--incremental", "false"]),
   run("ESLint", frontend, "node_modules/eslint/bin/eslint.js", ["."]),
+  run("안 쓰는 코드(knip)", frontend, "node_modules/knip/bin/knip.js", ["--no-progress", "--no-config-hints"]),
+  run("중복 코드(jscpd)", frontend, "node_modules/jscpd/run-jscpd.js", ["--reporters", "threshold"]),
   run("에이전트 동기화", root, ".agents/scripts/sync-agents.mjs", ["--check"]),
   run("요구사항 추적", root, ".agents/scripts/check-traceability.mjs", []),
   run("기능 기록", root, ".agents/scripts/check-records.mjs", []),

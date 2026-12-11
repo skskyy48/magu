@@ -4,7 +4,7 @@
 //   건너뛰기   — .skip·.only·.fixme·.todo, xit·fit 계열, @Disabled를 새로 붙였다.
 //   단언 감소   — 테스트 파일에서 지운 단언(expect·assert·verify·andExpect) 줄이 추가한 줄보다 많다.
 //   검사 억제   — eslint-disable, @ts-ignore·@ts-expect-error·@ts-nocheck, @SuppressWarnings, 커버리지 제외 주석을 새로 넣었다.
-//   검사 설정   — 테스트 러너·린트(크기 기준선 포함)·타입·빌드·CI 설정에서 줄을 지우거나 바꿨다.
+//   검사 설정   — 테스트 러너·린트(크기 기준선 포함)·안 쓰는 코드·중복 코드·타입·빌드·CI 설정에서 줄을 지우거나 바꿨다.
 // 표시는 판정이 아니다. 리뷰어가 표시마다 "실패를 숨기려는 변경인가, diff 안의 근거로 정당한가"를 읽고 판단한다.
 // 그래서 표시가 있어도 종료 코드는 0이다. 사용법 오류와 git 실패만 2로 끝난다.
 // 사용: node .agents/scripts/check-test-gates.mjs --base <rev> [--head <rev>] [--root <저장소>]
@@ -40,7 +40,7 @@ const diffOpts = ["--no-ext-diff", "--no-textconv", "-M"];
 
 const isTest = (f) => /(^|\/)(tests?|__tests__|e2e)\/|\.(spec|test)\.[cm]?[jt]sx?$|Tests?\.java$/.test(f);
 const isConfig = (f) =>
-  /(^|\/)(playwright|vitest|vite|jest)\.config\.[cm]?[jt]s$|(^|\/)eslint\.config\.[cm]?[jt]s$|(^|\/)eslint-baseline\.json$|(^|\/)\.eslintrc|(^|\/)tsconfig[^/]*\.json$|(^|\/)build\.gradle(\.kts)?$|^\.github\/workflows\//.test(f);
+  /(^|\/)(playwright|vitest|vite|jest)\.config\.[cm]?[jt]s$|(^|\/)eslint\.config\.[cm]?[jt]s$|(^|\/)eslint-baseline\.json$|(^|\/)knip\.jsonc?$|(^|\/)\.jscpd\.json$|(^|\/)\.eslintrc|(^|\/)tsconfig[^/]*\.json$|(^|\/)build\.gradle(\.kts)?$|^\.github\/workflows\//.test(f);
 
 const jsTest = /^\s*(?:test|it|describe)(?:\.(?:describe|serial|parallel|only|skip|fixme|todo|fail|concurrent|each\([^)]*\)))*\s*\(\s*(['"`])(.*?)\1/;
 const javaTest = /^\s*(?:(?:public|protected|private)\s+)?void\s+(\w+)\s*\(/;

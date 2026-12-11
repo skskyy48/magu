@@ -153,6 +153,15 @@ test("린트 크기 기준선을 올리면 검사 설정으로 표시한다", ()
   assert.match(r.out, /\| 검사 설정 \| frontend\/eslint-baseline\.json:2 \(base\) \| 삭제 1줄, 추가 1줄/);
 });
 
+test("중복 코드 상한을 올리면 검사 설정으로 표시한다", () => {
+  const { dir } = repo();
+  write(dir, { "frontend/.jscpd.json": "{\n  \"threshold\": 1.5\n}\n" });
+  const base = commit(dir);
+  write(dir, { "frontend/.jscpd.json": "{\n  \"threshold\": 5\n}\n" });
+  const r = run(dir, "--base", base, "--head", commit(dir));
+  assert.match(r.out, /\| 검사 설정 \| frontend\/\.jscpd\.json:2 \(base\) \| 삭제 1줄, 추가 1줄/);
+});
+
 test("--head가 없으면 작업 트리를 기준과 비교한다", () => {
   const { dir, base } = repo();
   write(dir, { "frontend/tests/e2e/play.spec.ts": spec.replace('test("[a-001]', 'test.skip("[a-001]') });

@@ -1,0 +1,9 @@
+{
+  "path": ["src"],
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/*.css.ts"],
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 1.5,
+  "reporters": ["console"]
+}

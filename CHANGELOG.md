@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-11
+
+### Added
+
+- 안 쓰는 코드(knip)와 중복 코드(jscpd) 검사
+  - 연구에서 가장 일관되게 나온 AI 코드의 문제는 중복 증가와 쓰지 않는 코드였습니다. 리뷰어는 diff만 보므로 "이제 아무도 부르지 않는 옛 코드"를 놓칩니다.
+  - `frontend/knip.json`과 `frontend/.jscpd.json` 설정을 넣었습니다. knip은 파일 안에서만 쓰는 export를 보지 않고, jscpd는 `src`의 중복 줄 비율이 1.5%를 넘으면 실패합니다. 실제 프로젝트에서 잰 값은 죽은 코드 5개, 쓰지 않는 공개 export 22개, 중복 0.95%였습니다. 모두 정리한 뒤 검사를 켰습니다.
+  - 마무리 훅이 두 검사를 함께 돌립니다. 설치되지 않았으면 `미실행`으로 보고합니다.
+  - 테스트 약화 검사가 `knip.json`·`.jscpd.json` 변경을 `검사 설정`으로 표시합니다.
+
 ## [0.9.6] - 2026-12-11
 
 ### Added
@@ -249,7 +259,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.6...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.7...HEAD
+[0.9.7]: https://github.com/skskyy48/magu/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/skskyy48/magu/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/skskyy48/magu/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/skskyy48/magu/compare/v0.9.3...v0.9.4

@@ -41,6 +41,6 @@ jobs:
 
 
   # frontend·backend job은 코드가 생기면 추가한다.
-  # 예: pnpm lint / typecheck / test:coverage / build / test:e2e, ./gradlew test
+  # 예: pnpm lint / typecheck / check:unused / check:duplicates / test:coverage / build / test:e2e, ./gradlew test
   # 커버리지 job은 checkout에 fetch-depth: 0을 주고, PR에서 바뀐 줄 커버리지를 실행 요약에 남긴다.
   #   node ../.agents/scripts/diff-coverage.mjs --area frontend --base origin/${{ github.base_ref }} --summary "$GITHUB_STEP_SUMMARY"

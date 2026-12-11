@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-11
+
+### Changed
+
+- README 재구성
+  - README가 346줄, 2.3만 자로 다른 하네스 README보다 두세 배 길었습니다. 처음 보는 사람, 쓰는 사람, 하네스를 고치는 사람을 위한 내용이 한 파일에 섞여 있었고, 반복 한도와 확인 지점 같은 내용이 여러 번 나왔습니다. FSD 린트 도입 뒤 맞지 않게 된 한계 문장도 있었습니다.
+  - README는 무엇인지, 측정한 결과, 빠른 시작, 기능 하나가 지나가는 길(흐름 그림, 사람이 확인하는 지점, 남는 기록), 스킬, 자동 검사, 구성, 더 읽기, 한계만 남겨 약 190줄로 줄였습니다. 필요한 환경, 기존 프로젝트에 넣는 방법, 기능마다 남는 기록 파일 설명을 새로 넣었습니다.
+  - 설계 이유와 실행에서 배운 것은 `.agents/DESIGN.md`로, 예제 진행 이야기는 `examples/README.md`로 옮겼습니다. 문장은 그대로 옮기고 링크 경로만 고쳤습니다.
+
 ## [0.9.7] - 2026-12-11
 
 ### Added
@@ -259,7 +268,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.7...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.8...HEAD
+[0.9.8]: https://github.com/skskyy48/magu/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/skskyy48/magu/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/skskyy48/magu/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/skskyy48/magu/compare/v0.9.4...v0.9.5

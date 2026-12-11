@@ -144,6 +144,15 @@ test("검사 설정에서 줄을 지우거나 바꾸면 표시한다", () => {
   assert.match(r.out, /\| 검사 설정 \| frontend\/playwright\.config\.ts:2 \(base\) \| 삭제 1줄, 추가 1줄/);
 });
 
+test("린트 크기 기준선을 올리면 검사 설정으로 표시한다", () => {
+  const { dir } = repo();
+  write(dir, { "frontend/eslint-baseline.json": "{\n  \"src/a.tsx\": { \"complexity\": 22 }\n}\n" });
+  const base = commit(dir);
+  write(dir, { "frontend/eslint-baseline.json": "{\n  \"src/a.tsx\": { \"complexity\": 30 }\n}\n" });
+  const r = run(dir, "--base", base, "--head", commit(dir));
+  assert.match(r.out, /\| 검사 설정 \| frontend\/eslint-baseline\.json:2 \(base\) \| 삭제 1줄, 추가 1줄/);
+});
+
 test("--head가 없으면 작업 트리를 기준과 비교한다", () => {
   const { dir, base } = repo();
   write(dir, { "frontend/tests/e2e/play.spec.ts": spec.replace('test("[a-001]', 'test.skip("[a-001]') });

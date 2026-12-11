@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-11
+
+### Added
+
+- FSD 경계와 크기·복잡도 린트(`frontend/eslint.config.mjs`)
+  - FSD 의존 방향은 `frontend/AGENTS.md`에 글로만 있었습니다. 에이전트 실패 사례 연구에서 실행되는 검사가 글로 쓴 규칙보다 더 많은 실패를 고쳤고, 에이전트가 쓴 코드는 줄 수가 늘수록 구조 냄새도 함께 늘었습니다.
+  - `no-restricted-imports`로 위 레이어 참조, 같은 레이어의 다른 슬라이스 참조, 슬라이스 내부 경로 참조를 막습니다. 새 의존성은 없습니다.
+  - 파일 300줄, 함수 150줄, 순환 복잡도 20을 넘으면 실패합니다. 이미 넘던 파일은 `eslint-baseline.json`에 적힌 값까지만 허용해 더 커지지 않게 합니다. 실제 프로젝트에 넣었을 때 기준선 파일은 17개였습니다.
+  - 테스트 약화 검사가 기준선 값을 바꾸면 `검사 설정`으로 표시합니다.
+
 ## [0.9.5] - 2026-12-11
 
 ### Added
@@ -239,7 +249,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/skskyy48/magu/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/skskyy48/magu/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/skskyy48/magu/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/skskyy48/magu/compare/v0.9.2...v0.9.3

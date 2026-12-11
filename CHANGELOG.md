@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-11
+
+### Added
+
+- 군더더기 정리와 코드 냄새 목록(`.agents/CODE_SMELLS.md`)
+  - 에이전트가 쓴 코드는 사람 코드보다 코드 냄새가 많고, 코드가 늘수록 구조 냄새도 함께 는다는 연구가 있습니다. 하네스에는 구현자가 넘기기 전에 무엇을 걷어낼지, 리뷰어가 무엇을 냄새로 볼지 정한 기준이 없었습니다.
+  - 구현 역할과 `single-layer-change`는 리뷰 전에 이번 diff의 군더더기(불필요한 주석, 믿을 수 있는 경로의 방어 코드, 타입을 피하는 캐스트, 깊은 중첩, 쓰지 않는 코드)를 걷어내고 검사를 다시 돌립니다. pstack의 `deslop`에서 가져왔습니다.
+  - `code-reviewer`와 `design-reviewer`는 Fowler의 냄새 11개를 판단 거리로 대조합니다. 저장소 규칙이 우선하고, 비용을 설명할 수 있을 때만 발견으로 올립니다. mattpocock/skills의 `code-review`에서 가져왔습니다.
+  - Claude Code의 `single-layer-change`는 내장 `/code-review`를 쓰는데, 이 리뷰는 냄새 목록을 읽지 않습니다. 그래서 리뷰 뒤에 작업자가 diff를 목록에 직접 대조하고 결과를 보고에 남깁니다.
+
 ## [0.9.4] - 2026-12-10
 
 ### Added
@@ -229,7 +239,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.4...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/skskyy48/magu/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/skskyy48/magu/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/skskyy48/magu/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/skskyy48/magu/compare/v0.9.1...v0.9.2

@@ -72,6 +72,9 @@ backend/src/
 - 판정과 상태 전이는 JUnit Jupiter 단위 테스트로 검증한다. HTTP 입력 검증, 오류 응답과 접근 권한은 Spring Boot Test로, 마이그레이션과 저장 결과는 Testcontainers의 PostgreSQL에서 검증한다.
 - API 테스트는 기능 패키지 바로 아래에 `<기능>ApiTest`로 두고, `@SpringBootTest(webEnvironment = RANDOM_PORT)`와 Testcontainers PostgreSQL로 실제 보안 필터와 DB를 거쳐 검증한다. `RANDOM_PORT`에서 서버가 저장한 데이터는 테스트 트랜잭션 밖이므로 테스트에서 정리한다.
 - 테스트는 Testcontainers가 PostgreSQL 컨테이너를 띄우므로 Docker가 실행 중이어야 한다. 필요한 환경변수는 [환경 구성](../docs/ARCHITECTURE.md#121-환경-구성)을 따른다.
+- 테스트 클래스마다 컨테이너를 띄우지 않는다. 테스트 지원 코드에 컨테이너 하나를 정적으로 두고, 마이그레이션을 마친 데이터베이스를 템플릿으로 한 번 만든 뒤 클래스마다 `CREATE DATABASE <이름> TEMPLATE <템플릿>`으로 새 데이터베이스를 준다. 마이그레이션을 직접 돌리는 테스트에는 빈 데이터베이스를 준다. 데이터베이스는 `@SpringBootTest`보다 먼저 붙는 확장(`@ExtendWith`를 단 애너테이션)에서 고른다. `@Sql(executionPhase = BEFORE_TEST_CLASS)`가 있으면 컨텍스트가 `beforeAll`에서 먼저 뜨므로, `@RegisterExtension`으로는 늦다. 클래스마다 컨테이너를 띄우던 실제 프로젝트에서는 백엔드 테스트가 4분 30초 걸렸고, 바꾼 뒤 1분 30초로 줄었다.
+- 공용 컨테이너는 `fsync=off`로 띄우고 `max_connections`를 넉넉히 준다. 캐시된 Spring 컨텍스트마다 커넥션 풀이 같은 컨테이너에 붙어 기본값 100으로는 `too many clients`가 난다. DB를 멈춰 보는 테스트처럼 컨테이너 자체를 다루는 테스트만 자기 컨테이너를 쓴다.
+- 제한 시간이나 재시도 간격을 쓰는 코드는 그 값을 생성자로 받게 하고, 테스트에서는 짧은 값을 넘긴다. 운영 값은 별도 테스트 하나로 확인한다. 실제 프로젝트에서 외부 제공처가 멈추는 경우를 운영 기한 그대로 기다리던 테스트 18개가 48초 걸렸고, 기한을 주입한 뒤 3초가 됐다.
 - 백엔드 코드를 변경하면 `backend/`에서 `./gradlew test`를 실행한다. 개별 테스트는 `./gradlew test --tests '패키지.테스트클래스'`로 실행할 수 있다.
 - `build.gradle`에 `jacoco` 플러그인을 적용하고 `test`가 `jacocoTestReport`(XML 리포트 켬)로 이어지게 하면, `./gradlew test`가 끝날 때 리포트가 `build/reports/jacoco/test/`에 생긴다. 바뀐 줄이 테스트에 덮였는지는 저장소 루트에서 `node .agents/scripts/diff-coverage.mjs --area backend`로 확인한다.
 

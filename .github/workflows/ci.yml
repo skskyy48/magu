@@ -40,7 +40,112 @@ jobs:
         run: node .agents/scripts/check-test-gates.mjs --base origin/${{ github.base_ref }} --head HEAD | tee -a "$GITHUB_STEP_SUMMARY"
 
 
-  # frontend·backend job은 코드가 생기면 추가한다.
-  # 예: pnpm lint / typecheck / check:unused / check:duplicates / test:coverage / build / test:e2e, ./gradlew test
+  # 템플릿에는 프런트엔드 코드가 없다. frontend/package.json이 생기면 아래 프런트엔드 잡이 돈다.
+  detect:
+    name: Detect code
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.files.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: files
+        run: echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  # 빌드는 한 번만 하고, 검사와 E2E는 그 빌드를 받아 동시에 돌린다.
+  frontend-build:
+    name: Frontend build
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-setup
+      # 바뀐 모듈만 다시 컴파일하도록 이전 빌드의 webpack 캐시를 이어 쓴다.
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-${{ hashFiles('frontend/src/**', 'frontend/public/**', 'frontend/next.config.*') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-
+      # NEXT_PUBLIC_ 값은 빌드에 박힌다. E2E 서버(playwright.config.ts)가 쓰는 목 값이 있으면 여기에도 같은 값을 넣는다.
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-next
+          path: |
+            frontend/.next/
+            !frontend/.next/cache/
+          include-hidden-files: true
+          retention-days: 1
+
+  frontend-checks:
+    name: Frontend lint & unit tests
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/frontend-setup
+        with:
+          playwright: 'true'
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.eslintcache
+          key: eslint-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'frontend/eslint.config.mjs', 'frontend/eslint-baseline.json') }}-${{ github.sha }}
+          restore-keys: eslint-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'frontend/eslint.config.mjs', 'frontend/eslint-baseline.json') }}-
+      # 체크아웃은 파일 수정 시각이 매번 바뀌므로 내용으로 캐시를 비교한다.
+      - run: pnpm lint --cache --cache-strategy content --cache-location .eslintcache
+      - run: pnpm typecheck
+      - run: pnpm check:unused
+      - run: pnpm check:duplicates
+      - run: pnpm test:coverage
+      - name: Changed-line coverage
+        if: github.event_name == 'pull_request'
+        run: node ../.agents/scripts/diff-coverage.mjs --area frontend --base origin/${{ github.base_ref }} --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 7
+      - name: Storybook atom tests
+        run: pnpm test:storybook
+
+  # E2E를 테스트 단위로 고르게 나누려면 playwright.config.ts에 fullyParallel: true를 둔다.
+  frontend-e2e:
+    name: Frontend E2E (${{ matrix.shard }}/2)
+    needs: frontend-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-setup
+        with:
+          playwright: 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-next
+          path: frontend/.next
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.shard }}
+          path: frontend/test-results/
+          retention-days: 7
+
+  # backend job은 코드가 생기면 추가한다. 예: ./gradlew test
   # 커버리지 job은 checkout에 fetch-depth: 0을 주고, PR에서 바뀐 줄 커버리지를 실행 요약에 남긴다.
-  #   node ../.agents/scripts/diff-coverage.mjs --area frontend --base origin/${{ github.base_ref }} --summary "$GITHUB_STEP_SUMMARY"
+  #   node ../.agents/scripts/diff-coverage.mjs --area backend --base origin/${{ github.base_ref }} --summary "$GITHUB_STEP_SUMMARY"

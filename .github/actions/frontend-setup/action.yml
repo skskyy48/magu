@@ -1,0 +1,40 @@
+name: Frontend setup
+description: pnpm과 Node를 준비하고 frontend 의존성을 설치한다. 필요하면 Playwright Chromium도 캐시에서 준비한다.
+inputs:
+  playwright:
+    description: Playwright Chromium을 준비할지 여부
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        package_json_file: frontend/package.json
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+        cache-dependency-path: frontend/pnpm-lock.yaml
+    - shell: bash
+      working-directory: frontend
+      run: pnpm install --frozen-lockfile
+    - id: playwright
+      if: inputs.playwright == 'true'
+      shell: bash
+      working-directory: frontend
+      run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    # 브라우저 내려받기는 캐시로 건너뛰고, 캐시에 담기지 않는 시스템 라이브러리만 매번 설치한다.
+    - id: browsers
+      if: inputs.playwright == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+    - if: inputs.playwright == 'true' && steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: frontend
+      run: pnpm exec playwright install --with-deps chromium
+    - if: inputs.playwright == 'true' && steps.browsers.outputs.cache-hit == 'true'
+      shell: bash
+      working-directory: frontend
+      run: pnpm exec playwright install-deps chromium

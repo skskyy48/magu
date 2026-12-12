@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-12
+
+### Added
+
+- 프런트엔드 CI 잡 나누기(`.github/workflows/ci.yml`, `.github/actions/frontend-setup`)
+  - 실제 프로젝트의 프런트엔드 CI 잡이 15~16분 걸렸고, 그중 75%가 E2E였습니다. 비공개 저장소의 2코어 러너에서 Playwright가 워커 하나로 테스트를 하나씩 돌렸습니다. 테스트 하나는 평균 1.5초로 고르게 빨라서, 테스트를 고치기보다 돌리는 구조를 바꿔야 했습니다.
+  - 빌드를 한 번 하고 `.next`를 넘긴 뒤 검사 잡과 E2E 조각 잡을 동시에 돌립니다. `.next/cache`, ESLint, Playwright 브라우저를 캐시합니다. 템플릿은 `frontend/package.json`이 생기면 이 잡들을 돌리고, 그 전에는 건너뜁니다.
+  - 실제 프로젝트에서는 로컬에서 조각별 통과를 확인했고 ESLint는 11초에서 1초로 줄었습니다. CI 전체 시간은 아직 재지 못했습니다.
+  - 테스트 기준에 등장 효과가 끝난 뒤 위치를 재라는 규칙을 넣었습니다. 효과 도중에 잰 크기가 `43.99997`처럼 흔들려 150회에 한 번꼴로 실패하던 테스트에서 나왔습니다.
+
 ## [0.9.8] - 2026-12-11
 
 ### Changed
@@ -268,7 +278,8 @@
 - 실제 프로젝트에서 쓰던 하네스를 템플릿으로 분리
   - 역할 13개, 스킬 3개(`fullstack-feature`, `code-review`, `agent-creator`), 공통 프로토콜, 역할 동기화·요구사항 추적 스크립트, 상세 조회 기능을 진행한 [실제 기록](examples/game-detail/)이 들어 있습니다.
 
-[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.8...HEAD
+[Unreleased]: https://github.com/skskyy48/magu/compare/v0.9.9...HEAD
+[0.9.9]: https://github.com/skskyy48/magu/compare/v0.9.8...v0.9.9
 [0.9.8]: https://github.com/skskyy48/magu/compare/v0.9.7...v0.9.8
 [0.9.7]: https://github.com/skskyy48/magu/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/skskyy48/magu/compare/v0.9.5...v0.9.6

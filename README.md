@@ -34,7 +34,7 @@ AI 에이전트 여럿에게 역할을 나눠 맡겨 풀스택 웹 기능을 만
 
 **필요한 것**: Codex 또는 Claude Code, Git, Node 22와 pnpm, Java 21(백엔드)
 
-1. GitHub의 **Use this template**으로 새 저장소를 만듭니다. 기존 프로젝트에 넣으려면 `.agents/`, `.codex/`, `.claude/`, `AGENTS.md`, `frontend/AGENTS.md`, `backend/AGENTS.md`, `docs/TESTING.md`를 복사하고 `AGENTS.md`의 프로젝트 설명을 고칩니다.
+1. GitHub의 **Use this template**으로 새 저장소를 만듭니다. 기존 프로젝트에 넣으려면 `.agents/`, `.codex/`, `.claude/`, `AGENTS.md`, `frontend/AGENTS.md`, `backend/AGENTS.md`, `docs/TESTING.md`를 복사하고 `AGENTS.md`의 프로젝트 설명을 고칩니다. CI도 같이 쓰려면 `.github/`까지 복사합니다.
 2. `docs/`의 문서 양식을 프로젝트에 맞게 채웁니다. PRD의 `### FR-001.`, `#### AC-001-01.` 같은 제목 형식은 그대로 둡니다.
 3. Codex를 쓴다면 `~/.codex/config.toml`에 `features.multi_agent_v2 = true`와 `agents.max_concurrent_threads_per_session = 5`를 넣습니다. 여러 역할을 동시에 띄우려면 필요합니다. Claude Code는 따로 설정할 게 없습니다.
 4. 기능 개발을 요청합니다. 예: "fullstack-feature로 게시글 상세 기능을 추가해줘 (PRD FR-002)"
@@ -123,6 +123,8 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 - 바뀐 줄 커버리지: PR이 건드린 실행 줄이 테스트로 얼마나 덮였는지 표로 보여 줍니다.
 - 테스트 약화: 테스트를 지우거나 건너뛰거나, 단언을 줄이거나, 검사를 끄고 느슨하게 한 곳을 표시합니다. 그래도 되는지는 리뷰어가 판단합니다.
 
+CI는 위 검사에 더해 프런트엔드를 빌드 한 번으로 묶고, 린트·단위 테스트 잡과 E2E 두 조각을 동시에 돌립니다. 빌드, ESLint, Playwright 브라우저는 캐시합니다. `frontend/package.json`이 생기기 전에는 하네스 검사만 돕니다.
+
 ## 구성
 
 ```text
@@ -145,7 +147,7 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 │   ├── evals/                하네스 변경 효과를 재는 eval
 │   └── hooks/                작업을 마무리할 때 도는 검사
 ├── .codex/, .claude/         런타임별 역할 정의 (원본에서 생성)
-├── .github/                  CI, PR 템플릿
+├── .github/                  CI(빌드 한 번, 검사·E2E 동시 실행), 공통 준비 액션, PR 템플릿
 └── examples/                 실제 진행 기록
 ```
 
@@ -178,6 +180,7 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 - `BRIEF.md`도 결국 에이전트가 씁니다. 사용자가 정말 그렇게 말했는지는 Phase 0에서 사용자가 확인하는 수밖에 없습니다.
 - 교훈 검사는 반영했다고 적은 파일이 있는지만 봅니다. 그 파일이 정말 그 결함을 막는지는 코드 리뷰가 판단합니다.
 - 테스트 약화 검사는 정규식으로 diff를 훑기 때문에 오탐이 있습니다. 그래서 막지 않고 표시만 합니다.
+- 프런트엔드 CI 구조는 실제 프로젝트에서 조각별 실행이 통과하는 것까지만 확인했습니다. CI 전체 시간이 얼마나 줄었는지는 아직 재지 못했습니다.
 - 토큰을 덜 쓰면서 결과 품질은 지키도록 더 다듬어야 합니다.
 
 문제나 제안은 [이슈](https://github.com/skskyy48/magu/issues)로 남겨 주세요.

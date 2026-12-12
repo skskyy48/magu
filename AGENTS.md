@@ -45,6 +45,7 @@
 
 ## 작업 원칙
 
+- **스킬 고르기** — `frontend/`, `backend/`의 코드를 고치는 요청은 작아도 고치기 전에 [`single-layer-change`](.agents/skills/single-layer-change/SKILL.md)와 [`fullstack-feature`](.agents/skills/fullstack-feature/SKILL.md) 중 하나로 시작하고, 고른 스킬과 이유를 한 줄로 알린다. 원인 조사만 하는 요청은 고치기로 넘어갈 때 고른다.
 - **착수 전** — 전제와 완료 기준을 공유한다. 결과를 크게 바꾸는 모호한 요구사항은 구현 전에 확인한다.
 - **변경 범위** — 요청을 충족하는 가장 단순한 변경을 선택한다. 요청과 직접 관련된 부분만 수정하고 기존 코드와 문서의 스타일을 따른다.
 - **완료 검증** — 변경한 동작을 관련 테스트와 실제 사용 흐름에서 확인한다.

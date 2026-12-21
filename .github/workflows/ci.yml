@@ -31,7 +31,14 @@ jobs:
       - name: Test harness scripts
         run: node --test .agents/scripts/*.test.mjs .agents/evals/*.test.mjs
       - name: Check feature records
-        run: node .agents/scripts/check-records.mjs
+        env:
+          RECORD_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$RECORD_BASE" && ! "$RECORD_BASE" =~ ^0+$ ]]; then
+            node .agents/scripts/check-records.mjs --base "$RECORD_BASE"
+          else
+            node .agents/scripts/check-records.mjs
+          fi
       - name: Check paths in docs
         run: node .agents/scripts/check-doc-paths.mjs
       # 테스트 약화 표시는 막지 않고 PR 실행 요약에만 남긴다. 표시가 정당한지는 코드 리뷰에서 판단한다.

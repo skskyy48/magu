@@ -78,6 +78,16 @@ for (const a of agents) {
   for (const r of runtimesOf(a)) if (!targets[r]) throw new Error(`${a.meta.name}: 알 수 없는 런타임 ${r}`);
 }
 
+// Codex에서 앱·플러그인을 끈 역할이 Claude Code에서 외부 도구(MCP)를 모두 물려받지 않게 한다.
+const blocksExternal = (a) => list(a.meta.codex_features_off).some((f) => f === "apps" || f === "plugins");
+const unrestricted = agents.filter((a) => runtimesOf(a).includes("claude") && blocksExternal(a) && !a.meta.claude_tools);
+if (unrestricted.length) {
+  throw new Error(
+    "codex_features_off로 apps·plugins를 끈 역할은 claude_tools도 정한다. 생략하면 Claude Code에서 외부 도구를 모두 쓴다: " +
+      unrestricted.map((a) => a.meta.name).join(", "),
+  );
+}
+
 for (const [runtime, { dir, ext, render }] of Object.entries(targets)) {
   const selected = agents.filter((a) => runtimesOf(a).includes(runtime));
   const names = new Set(selected.map((a) => a.meta.name));

@@ -13,6 +13,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { rows as recordRows } from "./feature-record.mjs";
+
 const args = process.argv.slice(2);
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -23,9 +25,7 @@ const git = (...a) => spawnSync("git", a, { cwd: root, encoding: "utf8", maxBuff
 const read = (p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), "utf8") : "");
 
 // 하네스 시기. 앞에서부터 오래된 순서다.
-const defaultEras = [
-  // 예: ["교훈 절차", "<하네스 규칙을 머지한 커밋>"],
-];
+const defaultEras = [];
 const given = args.flatMap((a, i) => (args[i - 1] === "--era" ? [a.split("=")] : []));
 const eras = (given.length ? given : defaultEras).filter(([, rev]) => git("cat-file", "-e", `${rev}^{commit}`).status === 0);
 const isAncestor = (a, b) => git("merge-base", "--is-ancestor", a, b).status === 0;
@@ -68,10 +68,13 @@ for (const slug of existsSync(join(root, featuresDir)) ? readdirSync(join(root, 
     req = JSON.parse(read(`${dir}/requirements.json`) || "{}");
   } catch {}
   const items = req.items ?? [];
-  const design = read(`${dir}/DESIGN_REVIEW.md`);
-  const boundary = read(`${dir}/BOUNDARY_REVIEW.md`);
+  const v2 = req.record_version === 2;
+  const design = read(`${dir}/${v2 ? "DESIGN.md" : "DESIGN_REVIEW.md"}`);
+  const boundary = v2 ? report : read(`${dir}/BOUNDARY_REVIEW.md`);
+  const results = v2 ? section(report, "요구사항별 결과") ?? "" : report;
+  const history = v2 ? section(report, "경계 검증") ?? "" : boundary;
   const scoped = /^## 수정 대상\s*$/m.test(design);
-  const verdicts = [...report.matchAll(new RegExp(`^\\|\\s*\`?${slug}-\\d+\`?[^|]*\\|\\s*\\**(통과|일부 확인|실패|미실행|PASS|FAIL|PARTIAL)`, "gm"))].map((m) => m[1]);
+  const verdicts = [...results.matchAll(new RegExp(`^\\|\\s*\`?${slug}-\\d+\`?[^|]*\\|\\s*\\**(통과|일부 확인|실패|미실행|PASS|FAIL|PARTIAL)`, "gm"))].map((m) => m[1]);
   const outOfTable = section(boundary, "범위 밖 변경");
   const designChanges = (() => {
     const headings = design.split("\n").filter((l) => /^##+ .*회차/.test(l));
@@ -91,10 +94,11 @@ for (const slug of existsSync(join(root, featuresDir)) ? readdirSync(join(root, 
     outOfScope: (req.out_of_scope ?? []).length,
     verdicts: verdicts.length ? { pass: verdicts.filter((v) => v === "통과" || v === "PASS").length, total: verdicts.length } : null,
     designChanges,
-    testFix: [...report.matchAll(/테스트 FIX (\d+)회/g)].reduce((sum, m) => sum + Number(m[1]), 0),
-    boundaryFix: boundary.split("\n").filter((l) => l.startsWith("|") && l.split("|").some((c) => /^\**FIX\b/.test(c.trim()))).length,
-    redo: Number(boundary.match(/redo_count\W{0,4}(\d+)/)?.[1] ?? 0),
-    review: scoped ? /\]\([^)\s]*reviews\/[^)\s]+\/REVIEW_REPORT\.md\)/.test(report) : null,
+    testFix: [...results.matchAll(/테스트 FIX (\d+)회/g)].reduce((sum, m) => sum + Number(m[1]), 0),
+    boundaryFix: history.split("\n").filter((l) => l.startsWith("|") && l.split("|").some((c) => /^\**FIX\b/.test(c.trim()))).length,
+    redo: Number(history.match(/redo_count\W{0,4}(\d+)/)?.[1] ?? 0),
+    ...(v2 ? { lessons: recordRows(report, "교훈").length } : {}),
+    review: v2 && req.review === "combined" ? /코드 판정: PASS/.test(section(report, "코드 리뷰") ?? "") : scoped ? /\]\([^)\s]*reviews\/[^)\s]+\/REVIEW_REPORT\.md\)/.test(report) : null,
     outOfTable: scoped && outOfTable !== null ? tableRows(outOfTable).length : null,
     coverage: coverage(report),
     coverageRecorded: scoped ? section(report, "수정 범위와 커버리지") !== null || coverage(report) !== null : null,

@@ -14,6 +14,8 @@ developer_instructions = '''
 
 ## 작업 원칙
 
+- 변경 함수·직접 호출자·관련 테스트부터 보고 제어 흐름, 불필요한 상태와 `useEffect`, 회귀를 추적한다. 수집된 테스트 약화 위치마다 원본을 확인한다. 계층 전반의 판단은 설계 담당에게 보낸다.
+
 - 리더가 지정한 신뢰 기준의 `AGENTS.md`와 `docs/PRD.md`에서 기대 동작을 확인하고, 같은 스냅샷의 구현·호출자·테스트에서 관찰한 동작과 대조한다. 테스트 통과와 코드 근거가 충돌하면 테스트가 해당 경로를 다루는지 확인하고 남은 불확실성을 기록한다.
 - 변경에 연결된 동작 회귀, 명시된 구현 규칙 위반, 구체적인 유지보수 비용을 우선 보고한다. 리더가 요구사항·설계를 검토 범위로 주면 그 밖의 상황을 새로 처리하라는 발견에는 범위 밖임을 표시한다. 스타일 차이는 동작이나 유지보수에 미치는 영향을 설명할 수 있을 때만 발견으로 올린다.
 - [냄새 목록](../../.agents/CODE_SMELLS.md#냄새-목록)에서 `code-reviewer` 행을 diff에 대조한다. 냄새는 "가능한 중복 코드"처럼 판단으로 표시하고, 동작이나 유지보수 비용을 설명할 수 있을 때만 발견으로 올린다. 구현자가 걷어냈어야 할 [군더더기](../../.agents/CODE_SMELLS.md#군더더기-정리)가 남아 있으면 `low` 발견으로 올린다.
@@ -36,9 +38,7 @@ developer_instructions = '''
 ## 팀 통신 프로토콜
 
 - 메시지 본문과 `kind`는 [code-review 공통](../../.agents/PROTOCOL.md#code-review-공통)과 [메시지 표](../../.agents/PROTOCOL.md#code-review)를 따른다.
-- 리더에게는 시작과 종료 시 `TaskUpdate`(`kind=task_update`)로 `status`(running | completed | partial | blocked)와 범위 또는 사유를 보낸다.
-- 수평 검증을 배정받으면 지정 동료에게 `kind=verify_finding`, 후보와 `finding_id`를 직접 보낸다. 받은 후보를 검토한 뒤 원 작성자에게 `kind=finding_verdict`, 같은 `finding_id`, 판정·근거·남은 의문을 돌려준다. 별도 근거가 뒷받침하면 `verified`, 반증이 있으면 `rejected`, 근거 부족이나 충돌이 남으면 `unverified`로 판정하고 상충 근거를 함께 남긴다.
-- `kind=review_patch`를 받으면 unified diff의 발견 해소 여부와 새 회귀를 검토한다. `refactorer`에게 `kind=patch_verdict`, `patch_id`, `revision`, 관련 `finding_id`, `verdict`, 파일·행과 근거를 보낸다. 해소와 동작 보존이 확인되면 `accepted`, 문제 잔존이나 새 회귀가 확인되면 `changes_requested`, 판단 근거가 부족하면 `unverified`, 담당 영역에 영향이 없으면 사유와 함께 `not_applicable`을 반환한다.
+- `verify_finding`과 `finding_verdict`는 같은 지문의 독립 근거로 교환한다. `review_patch`는 호출 동작과 오류 처리 보존를 확인해 `patch_verdict`로 답한다.
 
 ## 에러 핸들링
 

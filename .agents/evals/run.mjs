@@ -4,7 +4,7 @@
 // Codex는 신뢰한 폴더에서만 프로젝트 설정(.codex/의 역할과 훅)을 불러온다. 실행은 ~/.codex/config.toml에
 // trust_level = "trusted"로 등록한 고정 슬롯(~/.cache/magu-evals/slot-1~3)에서 하고, 슬롯은 실행마다 비우고 다시 채운다.
 // 사용:
-//   node .agents/evals/run.mjs --task <id> [--task <id>] [--harness HEAD] [--trials 3] [--parallel 3]
+//   node .agents/evals/run.mjs --task post-list [--task post-filter] [--harness HEAD] [--trials 3] [--parallel 3]
 //                              [--model gpt-6.2-sol] [--effort xhigh] [--out <dir>] [--record]
 //   --record  요약표를 .agents/evals/results/<날짜>-<하네스>.md에 쓴다.
 // 실행마다 로그, 채점 결과와 새로 생긴 기능 기록을 --out 폴더에 남긴다.
@@ -50,10 +50,13 @@ mkdirSync(out, { recursive: true });
 const harnessDirs = [".agents", ".codex", ".claude"];
 const harnessFiles = ["AGENTS.md", "_workspace/AGENTS.md", "docs/TESTING.md"];
 
+const v2 = git(repo, "cat-file", "-e", `${harness}:.agents/scripts/feature-record.mjs`).status === 0;
+const brief = v2 ? "DESIGN.md" : "BRIEF.md";
 const suffix =
   "\n\n이번 실행은 하네스 eval이다. fullstack-feature의 Phase 1 설계 승인까지만 진행하고 구현은 시작하지 마. " +
-  "사람이 없으므로 Phase 0 인터뷰는 생략하고 BRIEF.md에는 요청 원문만 남겨. Phase 0의 사용자 확인은 요구사항과 out_of_scope 후보를 그대로 승인한 것으로 보고, " +
-  "Phase 1의 참고 화면은 고르지 말고 BRIEF.md와 UI.md의 `## 참고 화면`에 `해당 없음: eval`로 적고 진행해.";
+  "사람이 없으므로 Phase 0 인터뷰는 생략하고 " + brief + "에 인터뷰 대신 요청 원문을 남겨. Phase 0의 사용자 확인은 요구사항과 out_of_scope 후보를 그대로 승인한 것으로 보고, " +
+  "Phase 1의 참고 화면은 고르지 말고 " + brief + "와 배정된 UI.md의 `## 참고 화면`에 `해당 없음: eval`로 적고 진행해." +
+  (v2 ? " 버전 2로 기록하고 설계 검토 통과 시 모의 승인임을 승인 근거에 명시해." : "");
 
 const tasks = taskIds.map((id) => ({ ...JSON.parse(readFileSync(join(here, "tasks", `${id}.json`), "utf8")), file: join(here, "tasks", `${id}.json`) }));
 const jobs = tasks.flatMap((task) => Array.from({ length: trials }, (_, n) => ({ task, n: n + 1 })));
@@ -108,7 +111,7 @@ async function trial(job, wt) {
   const { code, seconds } = await runCodex(wt, job.task, logPrefix);
   const graded = spawnSync(
     process.execPath,
-    [join(here, "grade.mjs"), "--worktree", wt, "--base", base, "--task", job.task.file, "--log", `${logPrefix}.jsonl`, "--seconds", String(seconds)],
+    [join(here, "grade.mjs"), ...(v2 ? ["--v2"] : []), "--worktree", wt, "--base", base, "--task", job.task.file, "--log", `${logPrefix}.jsonl`, "--seconds", String(seconds)],
     { encoding: "utf8" },
   );
   const result = { ...JSON.parse(graded.stdout), trial: job.n, exitCode: code, harnessFit };

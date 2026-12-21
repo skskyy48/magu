@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 통합까지 끝난 기능 기록이 풀스택 기능 스킬의 필수 단계를 남겼는지 검사한다.
-// 대상: `DESIGN_REVIEW.md`에 `## 수정 대상` 표가 있고 `INTEGRATION_REPORT.md`가 있는 기능.
+// v2는 새 기능의 요청·승인·통합 단계를 구분한다. --mode Feature --slug <이름> [--stage requirements|design|integration] [--base <rev>]
+// 이전 형식 대상: `DESIGN_REVIEW.md`에 `## 수정 대상` 표가 있고 `INTEGRATION_REPORT.md`가 있는 기능.
 //   review   — 통합 보고서가 `_workspace/reviews/<review_id>/REVIEW_REPORT.md`를 링크하고 그 파일이 있다.
 //   coverage — 통합 보고서에 내용이 있는 `## 수정 범위와 커버리지` 절이 있다.
 //   reviewers — 리뷰 보고서에 네 리뷰어(static-analyzer, design-reviewer, security-auditor, code-reviewer)가 모두 있다.
@@ -22,6 +23,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { criticalGaps } from "./review-checks.mjs";
+import { checkDesign, checkHistory, checkIntegration, checkPrd, checkRequest, field, legacyFeatures, receipt, reviewers, rows as recordRows, specifications, verdicts } from "./feature-record.mjs";
 
 const args = process.argv.slice(2);
 const i = args.indexOf("--root");
@@ -75,31 +79,116 @@ const errors = [];
 const warnings = [];
 let checked = 0;
 
-for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : []) {
+const opt = key => args.includes(key) ? args[args.indexOf(key) + 1] : undefined;
+const target = opt("--slug");
+const base = opt("--base") ?? "HEAD";
+const mode = opt("--mode");
+const stage = opt("--stage") ?? (mode === "Feature" ? "integration" : undefined);
+const legacy = legacyFeatures(root);
+const folders = existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [];
+if ((mode === "Feature" || stage) && !folders.includes(target)) errors.push("Feature 기록 누락: " + (target ?? "slug"));
+if (stage && !["requirements", "design", "integration"].includes(stage)) errors.push("잘못된 단계: " + stage);
+const files = git("ls-tree", "-r", "--name-only", base, "--", "_workspace/features");
+if (files.status !== 0) errors.push("기준 커밋 확인 실패: " + base);
+for (const path of files.stdout.split("\n")) {
+  if (/\/(requirements.json|DESIGN.md|DESIGN_REVIEW.md|INTEGRATION_REPORT.md|BRIEF.md|BOUNDARY_REVIEW.md)$/.test(path) &&
+      !existsSync(join(root, path))) errors.push("기록 삭제: " + path);
+}
+const code = ["frontend", "admin", "backend", "contracts"];
+const changes = new Set([
+  ...git("diff", "--name-only", base, "--", ...code).stdout.split("\n"),
+  ...git("ls-files", "--others", "--exclude-standard", "--", ...code).stdout.split("\n"),
+].filter(Boolean));
+
+for (const slug of folders) {
   const dir = join(featuresDir, slug);
-  const design = read(join(dir, "DESIGN_REVIEW.md"));
-  const report = read(join(dir, "INTEGRATION_REPORT.md"));
-  if (!design || !report || !/^## 수정 대상\s*$/m.test(design)) continue;
-  checked++;
-  const exempt = new Set(baseline[slug] ?? []);
+  const get = name => read(join(dir, name));
+  const fail = msg => errors.push(slug + ": " + msg);
+  let req;
+  try { req = JSON.parse(get("requirements.json") ?? "{}"); }
+  catch { fail("requirements.json 형식 오류"); continue; }
+  const v2 = req.record_version === 2;
+  const design = get(v2 ? "DESIGN.md" : "DESIGN_REVIEW.md");
+  const report = get("INTEGRATION_REPORT.md");
+  if (v2) {
+    checked++;
+    if (req.feature !== slug || !Array.isArray(req.items) || !req.items.length || !Array.isArray(req.out_of_scope) ||
+        !Array.isArray(req.required_roles) || req.mode !== "Feature") {
+      fail("요구사항·모드·필수 역할 오류"); continue;
+    }
+    if (req.review === "combined" && !args.includes("--trial")) fail("겸임은 격리 시험에서만 허용");
+    checkRequest(req, design ?? "", fail);
+    const current = slug === target ? stage : undefined;
+    const touched = recordRows(design ?? "", "수정 대상").some(([, path]) => changes.has(path?.split("#")[0]));
+    const integrated = current === "integration" || report !== null || touched || req.items.some(item => item.Passes);
+    let currentPrd;
+    if (current === "design" || integrated || field(design ?? "", "상태") === "APPROVED") {
+      checkDesign(req, design ?? "", fail);
+      currentPrd = checkPrd(req, read(join(root, "docs/PRD.md")) ?? "", fail);
+      for (const [role, name] of Object.entries(specifications)) {
+        if (req.required_roles.includes(role) && !get(name)?.trim()) fail(role + " 설계 누락: " + name);
+      }
+    }
+    if (!integrated) continue;
+    if (!report || !design) { fail("DESIGN.md 또는 INTEGRATION_REPORT.md 누락"); continue; }
+    verdicts(req, report, fail);
+    checkIntegration(req, report, fail);
+    if (current === "integration" && req.items.some(item => item.Passes)) {
+      const local = read(join(root, receipt));
+      if (!local || section(report, "필수 검사")?.trim() !== section(local, "필수 검사")?.trim())
+        fail("필수 검사 실행 결과 불일치: run-feature-checks.mjs로 같은 후보를 확인한다");
+    }
+    // 이전에 병합된 기능이 나중 기능의 PRD 변경까지 고정하지 않도록 한다.
+    const active = current === "integration" || !files.stdout.split("\n").includes(`_workspace/features/${slug}/INTEGRATION_REPORT.md`);
+    checkHistory(slug, req, design, report, git, get, fail, active ? currentPrd : undefined);
+    const head = field(report, "implementation_rev");
+    if (/^[0-9a-f]{7,40}$/.test(head)) {
+      if (current === "integration" && (git("diff", "--quiet", head, "--", ...code).status !== 0 ||
+          git("ls-files", "--others", "--exclude-standard", "--", ...code).stdout.trim())) fail("구현 후보 뒤 후속 변경 재검증 필요");
+      const scope = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "check-scope.mjs"),
+        slug, "--roles", "--head", head, "--root", root], { encoding: "utf8" });
+      if (scope.status !== 0) fail("수정 범위 오류: " + scope.stderr.trim());
+    }
+  } else {
+    if (!legacy.has(slug) || req.record_version !== undefined || get("DESIGN.md") !== null) {
+      fail("기록 버전 누락 또는 미지원"); continue;
+    }
+    if (!design || !report || !/^## 수정 대상\s*$/m.test(design)) continue;
+    checked++;
+  }
+  const exempt = new Set(v2 ? [] : baseline[slug] ?? []);
   if (exempt.size) warnings.push(`${slug}: 기준 파일 예외 (${[...exempt].join(", ")})`);
   const problem = (kind, msg) => {
     if (!exempt.has(kind)) errors.push(`${slug}: ${msg}`);
   };
 
   const links = [...report.matchAll(/\]\(([^)\s]*reviews\/[^)\s]+\/REVIEW_REPORT\.md)\)/g)].map((m) => normalize(join("_workspace", "features", slug, m[1])));
-  if (!links.length) problem("review", "코드 리뷰 보고서 링크가 없음. `_workspace/reviews/<review_id>/REVIEW_REPORT.md`를 링크한다");
+  if (!links.length && !(v2 && req.review === "combined")) problem("review", "코드 리뷰 보고서 링크가 없음. `_workspace/reviews/<review_id>/REVIEW_REPORT.md`를 링크한다");
   for (const link of links) if (!existsSync(join(root, link))) problem("review", `리뷰 보고서가 없음: ${link}`);
 
-  const reviewers = ["static-analyzer", "design-reviewer", "security-auditor", "code-reviewer"];
   for (const link of links) {
     const text = read(join(root, link));
-    if (text === null || /검토 미완료/.test(text)) continue;
+    if (text === null) continue;
+    if (/검토 미완료/.test(text)) {
+      if (v2 && req.items.some(item => item.Passes)) fail("검토 미완료 상태로 통과 판정");
+      continue;
+    }
+    if (v2 && Array.isArray(req.risks) && req.risks.includes("Critical") && req.items.some(item => item.Passes)) {
+      const head = field(report, "implementation_rev");
+      const baseRev = field(design, "base_rev");
+      if (!/^[a-f0-9]{7,40}$/.test(head) || !/^[a-f0-9]{7,40}$/.test(baseRev)) continue;
+      const diff = git("diff", "--no-renames", "--name-only", "-z", baseRev, head, "--");
+      if (diff.status !== 0) { fail("고위험 검사 변경 범위 확인 실패"); continue; }
+      const areas = diff.stdout.split("\0").map(path => path.split("/")[0]);
+      const head_sha = git("rev-parse", head + "^{commit}").stdout.trim();
+      const gaps = criticalGaps({ mode: "commit", head_sha, areas }, text);
+      if (gaps.length) fail("고위험 검사 미완료: " + gaps.join(", "));
+    }
     const missing = reviewers.filter((name) => !text.includes(name));
     if (missing.length) problem("reviewers", `리뷰 보고서에 빠진 리뷰어: ${missing.join(", ")}. 네 리뷰어를 모두 돌리거나 최종 판정을 \`검토 미완료\`로 둔다`);
   }
 
-  const boundary = read(join(dir, "BOUNDARY_REVIEW.md"));
+  const boundary = v2 ? report : get("BOUNDARY_REVIEW.md");
   const tddSection = boundary ? section(boundary, "TDD 기록") : null;
   const rows = tddSection === null ? null : sectionRows(tddSection);
   if (!rows?.length) problem("tdd", "`BOUNDARY_REVIEW.md`에 `## TDD 기록` 표가 없음");
@@ -127,9 +216,9 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
     for (const path of paths) if (!existsSync(join(root, path))) problem("lessons", `교훈 "${finding}"의 반영 위치가 저장소에 없음: ${path}`);
   }
 
-  const brief = read(join(dir, "BRIEF.md"));
-  if (brief === null) problem("brief", "`BRIEF.md`가 없음. Phase 0 인터뷰의 요청 원문과 문답을 남긴다");
-  else {
+  const brief = get("BRIEF.md");
+  if (!v2 && brief === null) problem("brief", "`BRIEF.md`가 없음. Phase 0 인터뷰의 요청 원문과 문답을 남긴다");
+  else if (!v2) {
     const flat = (text) => text.replace(/\s+/g, " ").trim();
     const briefText = flat(brief);
     let items = [];
@@ -157,5 +246,5 @@ for (const slug of existsSync(featuresDir) ? readdirSync(featuresDir).sort() : [
 
 for (const w of warnings) console.log(`경고: ${w}`);
 for (const e of errors) console.error(`실패: ${e}`);
-if (errors.length) process.exit(1);
+if (errors.length) { console.error(`기능 기록 검사 실패: 대상 ${checked}개`); process.exit(1); }
 console.log(`기능 기록 검사 통과: 대상 ${checked}개, 예외 ${warnings.length}개`);

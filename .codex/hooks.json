@@ -7,8 +7,30 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/post-diff-check.mjs\"",
-            "timeout": 90,
+            "timeout": 600,
             "statusMessage": "작업 트리 검사 중"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" || exit 1; [ -f .agents/scripts/local-usage.mjs ] || { echo '{}'; exit 0; }; node .agents/scripts/local-usage.mjs codex",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" || exit 1; [ -f .agents/scripts/local-usage.mjs ] || { echo '{}'; exit 0; }; node .agents/scripts/local-usage.mjs codex",
+            "timeout": 15
           }
         ]
       }

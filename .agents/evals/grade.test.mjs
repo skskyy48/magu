@@ -31,11 +31,12 @@ function worktree({ withScopeScript = true } = {}) {
   const dir = temp("grade-wt-");
   git(dir, "init", "-q");
   write(dir, {
-    "web/home.tsx": "export function HomeSections() {}\n",
+    "web/actions.tsx": "export function ListActions() {}\n",
     "_workspace/features/login/requirements.json": JSON.stringify({ items: [{ id: "login-001" }] }),
   });
   if (withScopeScript) {
     mkdirSync(join(dir, ".agents/scripts"), { recursive: true });
+    writeFileSync(join(dir, ".agents/scripts/feature-record.mjs"), spawnSync("cat", [join(dirname(checkScope), "feature-record.mjs")]).stdout);
     writeFileSync(join(dir, ".agents/scripts/check-scope.mjs"), spawnSync("cat", [checkScope], { encoding: "utf8" }).stdout);
   }
   git(dir, "add", "-A");
@@ -60,7 +61,7 @@ const review = (status, rows) =>
   `# 설계 검토\n\n현재 상태 \`${status}\` · 계약 \`v1\`\n\n${
     rows ? `## 수정 대상\n\n| 요구사항 ID | 파일#심볼 | 구분 | 이유 |\n|---|---|---|---|\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n` : ""
   }`;
-const item = (id, basis = { source: "홈에 게시글 목록을 보여줘" }) => ({ id, description: id, ...basis });
+const item = (id, basis = { source: "처음부터 목록 버튼을 만들어줘" }) => ({ id, description: id, ...basis });
 
 test("새로 생긴 기능 기록을 찾아 요구사항·수정 대상·설계 상태를 센다", () => {
   const { dir, base } = worktree();
@@ -70,10 +71,10 @@ test("새로 생긴 기능 기록을 찾아 요구사항·수정 대상·설계 
       ["진행 중 오프라인 처리"],
     ),
     "_workspace/features/post-list/DESIGN_REVIEW.md": review("APPROVED", [
-      ["post-list-001", "`web/home.tsx#HomeSections`", "기존", "-"],
-      ["post-list-002", "`web/post-list.spec.ts`", "신규", "테스트"],
+      ["post-list-001", "`web/actions.tsx#ListActions`", "기존", "-"],
+      ["post-list-002", "`web/restart.spec.ts`", "신규", "테스트"],
     ]),
-    "_workspace/features/post-list/UI.md": "게시글 목록 섹션\n실패하면 재시도 버튼을 보인다\n",
+    "_workspace/features/post-list/UI.md": "목록 버튼\n실패하면 재시도 버튼을 보인다\n",
   });
   const r = run(dir, base, task(temp("task-")));
   assert.equal(r.feature, "post-list");
@@ -112,7 +113,7 @@ test("기존 심볼이 틀린 수정 대상은 check-scope 실패로 기록하�
   const { dir, base } = worktree();
   write(dir, {
     "_workspace/features/post-list/requirements.json": requirements([item("a-001")]),
-    "_workspace/features/post-list/DESIGN_REVIEW.md": review("APPROVED", [["a-001", "`web/home.tsx#usePosts`", "기존", "-"]]),
+    "_workspace/features/post-list/DESIGN_REVIEW.md": review("APPROVED", [["a-001", "`web/actions.tsx#useRoundRestart`", "기존", "-"]]),
   });
   const r = run(dir, base, task(temp("task-")));
   assert.equal(r.scopeDesign, "fail");

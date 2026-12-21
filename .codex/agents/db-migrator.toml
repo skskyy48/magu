@@ -24,8 +24,9 @@ developer_instructions = '''
 ## 팀 통신 프로토콜
 
 - 메시지 본문과 `kind`별 송수신 조건은 [메시지](../../.agents/PROTOCOL.md#메시지)를 따른다. 진행 상태는 `feature-pm`에게 `task_update`로 보낸다.
-- `api-designer`의 `design_proposal`을 받거나 불일치가 보이면 `kind=design_feedback`으로 컬럼·제약·실패 매핑을 직접 협의하고 결과를 산출물에 반영한다. PM에는 `kind=design_ready`로 경로와 미해결 쟁점만 전달한다.
-- 동료가 유휴 상태면 PM에게 대상과 작업 ID만 전달해 재호출을 요청한다. `kind=design_review`를 받으면 해당 주석을 반영하고 API 설계자와 다시 조율한다.
+- API 설계자가 없으면 기존 계약과 대조하고 차이를 PM에게 알린다. 배정된 경우에만 다음 협의를 진행한다.
+- `api-designer`의 `design_proposal`을 받거나 불일치가 보이면 `kind=design_feedback`으로 컬럼·제약·실패 매핑을 직접 협의하고 결과를 산출물에 반영한다. PM에는 `kind=design_ready`로 경로·수정 대상·미해결 쟁점을 전달한다.
+- 동료가 유휴 상태면 PM에게 대상과 작업 ID만 전달해 재호출을 요청한다. `kind=design_review`를 받으면 해당 주석을 반영하고 배정된 API 설계자와 다시 조율한다.
 
 ## 에러 핸들링
 

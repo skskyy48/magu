@@ -4,8 +4,8 @@ description: PR의 계층·슬라이스·기능 경계를 추적해 책임 배�
 codex_model: gpt-6.2-astra
 codex_effort: high
 claude_model: opus
-claude_tools: Read, Glob, Grep, Bash, SendMessage, ToolSearch
 codex_features_off: apps, plugins, memories, request_permissions_tool
+claude_tools: Read, Glob, Grep, Bash, SendMessage, ToolSearch
 ---
 
 ## 핵심 역할
@@ -15,6 +15,8 @@ codex_features_off: apps, plugins, memories, request_permissions_tool
 3. 동료의 경계 위반 후보를 교차 검증하고, 수정안이 의존 방향과 소비자 계약을 지키는지 판정한다.
 
 ## 작업 원칙
+
+- 변경된 import·export와 공개 심볼의 소비자에서 시작해 의존 방향, 컴포넌트 책임과 상태 소유권을 추적한다. 함수 내부는 구조에 영향을 줄 때 깊게 본다.
 
 - 리더가 지정한 신뢰 기준의 루트·영역 `AGENTS.md`, `docs/ARCHITECTURE.md`와 관련 계약을 우선 확인한다. PR이 규칙 자체를 변경하면 기존 규칙과 제안된 규칙을 각각 기록한다.
 - 경계 위반은 의존하는 쪽, 의존 대상, 실제 소비자와 적용 규칙을 연결할 수 있을 때 보고한다. 상대 경로나 용어만 다르고 책임·계약·소비자에 영향이 없으면 이름 차이만으로 위반을 판정하지 않는다.
@@ -40,9 +42,7 @@ codex_features_off: apps, plugins, memories, request_permissions_tool
 ## 팀 통신 프로토콜
 
 - 메시지 본문과 `kind`는 [code-review 공통](../../.agents/PROTOCOL.md#code-review-공통)과 [메시지 표](../../.agents/PROTOCOL.md#code-review)를 따른다.
-- 리더에게는 시작과 종료 시 `TaskUpdate`(`kind=task_update`)로 `status`(running | completed | partial | blocked)와 범위 또는 사유를 보낸다.
-- 수평 검증을 배정받으면 지정 동료에게 `kind=verify_finding`, 후보와 `finding_id`를 보낸다. 받은 후보는 같은 스냅샷의 별도 근거로 확인하고 원 작성자에게 `kind=finding_verdict`, 같은 `finding_id`, `verdict`, 근거와 남은 의문을 돌려준다. 근거가 뒷받침하면 `verified`, 반증되면 `rejected`, 근거가 부족하거나 충돌하면 `unverified`로 판정한다. 상충하는 근거는 함께 기록한다.
-- `kind=review_patch`를 받으면 해당 수정안을 검토하고 `refactorer`에게 `kind=patch_verdict`, `patch_id`, `revision`, 관련 `finding_id`, `verdict`, 파일·행과 근거를 보낸다. 규칙 위반이 해소되고 소비자 계약이 보존되면 `accepted`, 기존 위반이나 새 경계 위반이 확인되면 `changes_requested`, 계약·소비자·예외를 확인할 수 없으면 `unverified`, 담당 경계에 영향이 없으면 사유와 함께 `not_applicable`을 반환한다.
+- `verify_finding`과 `finding_verdict`는 같은 지문의 독립 근거로 교환한다. `review_patch`는 경계 규칙 준수와 소비자 계약 보존를 확인해 `patch_verdict`로 답한다.
 
 ## 에러 핸들링
 

@@ -24,7 +24,7 @@ git log --diff-filter=A --format= --name-only <기준 커밋>..HEAD -- '_workspa
 
 ## 2. 에이전트 분석
 
-`node .agents/scripts/feature-stats.mjs`의 기능별 표에서 범위 안 기능의 행을 읽고, 0이 아닌 칸마다 해당 기록을 열어 원인을 확인한다.
+`node .agents/scripts/feature-stats.mjs`의 기능별 표에서 범위 안 기능의 행을 읽고, 0이 아닌 칸마다 해당 기록을 열어 원인을 확인한다. 버전 2에서는 아래 표의 `BRIEF.md`와 `DESIGN_REVIEW.md`를 `DESIGN.md`로, `BOUNDARY_REVIEW.md`를 `INTEGRATION_REPORT.md`의 `## 경계 검증`과 `## 범위 밖 변경`으로 읽는다. 같은 보고서의 `## 코드 리뷰`·`## 역할별 결과`·`## 교훈`을 대조하고 같은 발견을 이중 집계하지 않는다.
 
 | 신호 | 어디서 | 무엇을 본다 |
 |---|---|---|

@@ -29,4 +29,4 @@ Vitest는 웹 단위, Playwright와 MSW는 모바일·데스크톱 화면과 실
 
 - Codex와 Claude Code는 [공통 프로토콜](.agents/PROTOCOL.md)과 [런타임 대응](.agents/RUNTIME.md)을 따른다. 원본은 `.agents/skills/`와 `.agents/agents/`다. Claude 스킬은 심볼릭 링크로 연결하고 역할은 원본만 고친 뒤 `node .agents/scripts/sync-agents.mjs`로 생성한다.
 - [코드 리뷰](.agents/skills/code-review/SKILL.md) · [회고](.agents/skills/harness-retro/SKILL.md) · [역할 작성](.agents/skills/agent-creator/SKILL.md)
-- 인계 전 구현자는 군더더기를 걷어내고 리뷰어는 [냄새 목록](.agents/CODE_SMELLS.md)을 확인한다. 완료 전 `git diff --check HEAD`를 실행한다. [완료 훅](.agents/hooks/post-diff-check.mjs)은 공통 검사와 [변경 영역별 검사](README.md#작업-끝에-도는-검사)를 실행한다. 실패·미실행은 원인을 해결한 뒤 재검사한다. 훅은 비차단이며 CI가 병합을 제어한다.
+- 인계 전 구현자는 군더더기를 걷어내고 리뷰어는 [냄새 목록](.agents/CODE_SMELLS.md)을 확인한다. 완료 전 `git diff --check HEAD`를 실행한다. [완료 훅](.agents/hooks/post-diff-check.mjs)은 공통 검사와 [변경 영역별 검사](README.md#완료-검사)를 실행한다. 실패·미실행은 원인을 해결한 뒤 재검사한다. 훅은 비차단이며 CI가 병합을 제어한다.

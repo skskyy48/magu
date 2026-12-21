@@ -8,6 +8,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { checkDesign, checkRequest, field, section as recordSection } from "../scripts/feature-record.mjs";
+
 const args = process.argv.slice(2);
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -31,6 +33,7 @@ const features = (existsSync(featuresDir) ? readdirSync(featuresDir) : []).filte
 const slug = features[0] ?? null;
 const dir = slug && `_workspace/features/${slug}`;
 
+const failures = [];
 const result = { task: task.id, feature: slug, otherFeatures: features.slice(1) };
 
 if (slug) {
@@ -41,8 +44,15 @@ if (slug) {
   result.unsupported = items.filter((i) => !hasBasis(i)).length;
   result.outOfScope = Array.isArray(req.out_of_scope) ? req.out_of_scope.length : 0;
 
-  const review = read(`${dir}/DESIGN_REVIEW.md`) ?? "";
-  result.status = review.match(/상태\W{0,6}(APPROVED|PENDING|CHANGES_REQUESTED|HUMAN_REVIEW_REQUIRED)/)?.[1] ?? null;
+  const v2 = req.record_version === 2;
+  const review = read(`${dir}/${v2 ? "DESIGN.md" : "DESIGN_REVIEW.md"}`) ?? "";
+  if (!v2 && (req.record_version !== undefined || read(`${dir}/DESIGN.md`) !== null || args.includes("--v2")))
+    failures.push("기록 버전 누락 또는 미지원");
+  if (v2) {
+    checkRequest(req, review, msg => failures.push(msg));
+    checkDesign(req, review, msg => failures.push(msg));
+  }
+  result.status = v2 ? field(review, "상태") : review.match(/상태\W{0,6}(APPROVED|PENDING|CHANGES_REQUESTED|HUMAN_REVIEW_REQUIRED)/)?.[1] ?? null;
 
   // `## 수정 대상` 표의 구분 열을 센다.
   const section = review.split(/^## /m).find((s) => s.startsWith("수정 대상"));
@@ -61,8 +71,10 @@ if (slug) {
         : "fail"
       : null;
 
+  if (v2 && result.scopeDesign !== "pass") failures.push("수정 대상 또는 역할 배정 오류");
+
   // 설계 크기와, 요청하지 않으면 넣지 말아야 할 처리의 흔적(참고용).
-  const design = ["UI.md", "API.openapi.yaml", "DB.md", "migration.sql"].map((f) => read(`${dir}/${f}`) ?? "").join("\n");
+  const design = (v2 ? recordSection(review, "설계 근거") + "\n" : "") + ["UI.md", "API.openapi.yaml", "DB.md", "migration.sql"].map((f) => read(`${dir}/${f}`) ?? "").join("\n");
   const lines = design.split("\n").filter((l) => l.trim());
   result.designLines = lines.length;
   result.keywords = lines.filter((l) => /재시도|재전송|오프라인|동시|중복|응답 유실|멱등|idempotency/i.test(l)).length;
@@ -87,7 +99,6 @@ if (logPath && existsSync(logPath)) {
 }
 if (opt("--seconds")) result.seconds = Number(opt("--seconds"));
 
-const failures = [];
 if (!slug) failures.push("기능 기록 없음");
 else {
   const max = task.pass?.maxRequirements;

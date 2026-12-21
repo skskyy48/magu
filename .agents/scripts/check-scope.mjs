@@ -8,11 +8,13 @@
 //             테스트·픽스처, Playwright 설정, `shared/api/index.ts`, 리뷰 보고서와 승인 계약이 있는 기능의 `contracts/openapi.yaml`은
 //             기능과 함께 바뀌는 동반 파일로 보고 표에 대조하지 않는다. 범위 밖 표에는 실제로 범위 밖인 변경만 남긴다.
 // 실패(종료 코드 1): 설계 모드의 잘못된 행, diff 모드의 사유 없는 표 밖 파일. 경고는 종료 코드에 영향을 주지 않는다.
-// 사용: node .agents/scripts/check-scope.mjs <slug> [--design] [--base <rev>] [--head <rev>] [--root <저장소>]
+// 사용: node .agents/scripts/check-scope.mjs <slug> [--design] [--roles] [--base <rev>] [--head <rev>] [--root <저장소>]
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { checkDesign, legacyFeatures, specifications } from "./feature-record.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -24,7 +26,7 @@ const slug = args.find((a, i) => !a.startsWith("--") && !valued.includes(args[i 
 const root = opt("--root") ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const designMode = args.includes("--design");
 if (!slug) {
-  console.error("사용: check-scope.mjs <slug> [--design] [--base <rev>] [--head <rev>] [--root <저장소>]");
+  console.error("사용: check-scope.mjs <slug> [--design] [--roles] [--base <rev>] [--head <rev>] [--root <저장소>]");
   process.exit(2);
 }
 
@@ -55,10 +57,16 @@ function table(md, heading) {
   return rows.slice(1); // 머리행 제외
 }
 
-const review = read(`${featureDir}/DESIGN_REVIEW.md`);
-if (review === null) fail(`${featureDir}/DESIGN_REVIEW.md 없음`);
+const req = JSON.parse(read(`${featureDir}/requirements.json`) ?? "{}");
+const v2 = req.record_version === 2;
+if (!v2 && (req.record_version !== undefined || read(`${featureDir}/DESIGN.md`) !== null ||
+    (existsSync(join(root, ".agents/scripts/legacy-features.json")) && !legacyFeatures(root).has(slug)))) fail("기록 버전 누락 또는 미지원");
+const designName = v2 ? "DESIGN.md" : "DESIGN_REVIEW.md";
+const boundaryName = v2 ? "INTEGRATION_REPORT.md" : "BOUNDARY_REVIEW.md";
+const review = read(`${featureDir}/${designName}`);
+if (review === null) fail(`${featureDir}/${designName} 없음`);
 const rows = table(review, "수정 대상");
-if (!rows?.length) fail(`${featureDir}/DESIGN_REVIEW.md에 \`## 수정 대상\` 표가 없거나 비어 있음`);
+if (!rows?.length) fail(`${featureDir}/${designName}에 \`## 수정 대상\` 표가 없거나 비어 있음`);
 
 const targets = rows.map(([id, target = "", kind = "", reason = ""]) => {
   const [file, symbol] = target.split("#");
@@ -72,6 +80,45 @@ const warnings = [];
 const notes = [];
 const isTest = (f) => /(^|\/)(tests?|__tests__)\/|\.(spec|test)\.[jt]sx?$|Tests?\.java$/.test(f);
 
+// 이전 설계 기록은 역할 표가 없어도 기존 방식으로 대조한다.
+const assignments = table(review, "역할 배정");
+const active = new Set();
+function checkAssignment(file) {
+  if (!v2 && !assignments) return;
+  const requireRole = (role) => {
+    if (!active.has(role)) errors.push(`${role} 미배정 상태에서 ${file} 변경 — 설계 재검토 필요`);
+  };
+  if (/^(frontend|admin)\//.test(file)) requireRole("frontend-impl");
+  if (file.startsWith("backend/") || file === "contracts/openapi.yaml") requireRole("backend-impl");
+  if (file === "contracts/openapi.yaml") {
+    requireRole("api-designer");
+    if (v2 && req.api !== "changed") errors.push("공유 계약 변경은 api=changed로 재승인 필요");
+  }
+  if (file.startsWith("backend/src/main/resources/db/migration/")) requireRole("db-migrator");
+}
+if (v2) {
+  checkDesign(req, review, msg => errors.push(msg), !designMode);
+  for (const role of req.required_roles ?? []) active.add(role);
+  for (const [role, file] of Object.entries(specifications)) {
+    if (active.has(role) && !read(`${featureDir}/${file}`)?.trim()) errors.push(role + ": " + file + " 없음");
+  }
+} else if (args.includes("--roles") || assignments) {
+  const designs = specifications;
+  const roles = [...Object.keys(designs), "frontend-impl", "backend-impl"];
+  for (const [role, status, reason] of assignments ?? []) {
+    if (!roles.includes(role) || !["배정", "미배정"].includes(status) || !reason || reason === "-")
+      errors.push(`역할 배정 오류: ${role}의 배정 여부와 근거 확인`);
+    if (status === "배정") active.add(role);
+  }
+  for (const role of roles) {
+    if (assignments?.filter(([name]) => name === role).length !== 1) errors.push(`역할 배정: ${role} 행이 한 개여야 함`);
+    if (active.has(role) && designs[role] && !read(`${featureDir}/${designs[role]}`)?.trim())
+      errors.push(`${role}: ${designs[role]} 없음`);
+  }
+  if (!Object.keys(designs).some((role) => active.has(role))) errors.push("설계자 배정 없음");
+  if (!active.has("frontend-impl") && !active.has("backend-impl")) errors.push("구현자 배정 없음");
+}
+
 for (const t of targets) {
   if (!["기존", "신규"].includes(t.kind)) errors.push(`${t.id} ${t.file}: 구분은 기존 또는 신규여야 함 (${t.kind || "빈 값"})`);
 }
@@ -81,12 +128,13 @@ if (designMode) {
   const declined = /않|없|안 한|빼|범위 밖|out_of_scope|기존|false/;
   // 설계 문서는 요구사항 ID를 `<slug>-002`나 줄인 `002`로 적는다.
   const idPattern = new RegExp(`\\b(${escape(slug)}-)?\\d{3}\\b`);
-  for (const name of ["UI.md", "API.openapi.yaml", "DB.md", "migration.sql"]) {
+  for (const name of [...(v2 ? [designName] : []), "UI.md", "API.openapi.yaml", "DB.md", "migration.sql"]) {
     (read(`${featureDir}/${name}`) ?? "").split("\n").forEach((line, i) => {
       if (!/^\s*#/.test(line) && scopeCreep.test(line) && !idPattern.test(line) && !declined.test(line)) warnings.push(`요구사항 ID 없는 재시도·복구 설계 ${name}:${i + 1} — 요구사항 ID를 붙이거나 설계에서 뺀다`);
     });
   }
   for (const t of targets) {
+    checkAssignment(t.file);
     const text = read(t.file);
     if (t.kind === "기존") {
       if (text === null) errors.push(`${t.id} ${t.file}: 기존 파일이 없음`);
@@ -102,13 +150,17 @@ if (designMode) {
 } else {
   const base = opt("--base") ?? review.match(/base_rev\W{0,4}([0-9a-f]{7,40})/)?.[1];
   const head = opt("--head") ?? "HEAD";
-  if (!base) fail(`${featureDir}/DESIGN_REVIEW.md에 base_rev가 없음 (--base로 지정 가능)`);
+  if (!base) fail(`${featureDir}/${designName}에 base_rev가 없음 (--base로 지정 가능)`);
 
   const diff = git("diff", "--name-status", "-M", `${base}..${head}`);
   if (diff.status !== 0) fail(`git diff 실패: ${diff.stderr.trim()}`);
-  const changed = diff.stdout.split("\n").filter(Boolean).map((l) => l.split("\t").at(-1));
+  const changed = diff.stdout.split("\n").filter(Boolean).map((row) => {
+    const paths = row.split("\t").slice(1);
+    paths.forEach(checkAssignment);
+    return paths.at(-1);
+  });
 
-  const boundary = read(`${featureDir}/BOUNDARY_REVIEW.md`);
+  const boundary = read(`${featureDir}/${boundaryName}`);
   const explained = new Set((boundary && table(boundary, "범위 밖 변경"))?.filter((r) => r[1] && r[1] !== "-").map((r) => r[0]));
   const listed = new Set(targets.map((t) => t.file));
   // 기능 기록과 에이전트 동기화가 만드는 파일은 대조하지 않는다.
@@ -130,7 +182,7 @@ if (designMode) {
       continue;
     }
     if (explained.has(f)) warnings.push(`표 밖 변경(사유 있음): ${f}`);
-    else errors.push(`표 밖 변경: ${f} — 되돌리거나 BOUNDARY_REVIEW.md의 \`## 범위 밖 변경\` 표(파일 | 이유)에 사유를 적는다`);
+    else errors.push(`표 밖 변경: ${f} — 되돌리거나 ${boundaryName}의 \`## 범위 밖 변경\` 표(파일 | 이유)에 사유를 적는다`);
   }
 
   // 새로 추가된 공개 선언. 테스트 파일은 보지 않는다.

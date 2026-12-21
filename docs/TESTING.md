@@ -28,7 +28,7 @@
 2. 사용자가 화면에서 보는 결과이면 화면 통합 테스트에 둔다.
 3. 목으로는 재현할 수 없으면 실연동 E2E에 두고, 재현할 수 없는 이유를 테스트 위 주석에 적는다.
 
-설계 단계에서는 동작마다 이 순서로 계층 하나를 정해 `DESIGN_REVIEW.md`의 `## 검증 책임` 표에 남긴다([풀스택 기능 스킬](../.agents/skills/fullstack-feature/SKILL.md#phase-1-설계)).
+설계 단계에서는 동작마다 이 순서로 계층 하나를 정해 `DESIGN.md`의 `## 검증 책임` 표에 남긴다([풀스택 기능 스킬](../.agents/skills/fullstack-feature/SKILL.md#phase-1-설계)).
 
 ## 4. 화면 통합 테스트 작성
 

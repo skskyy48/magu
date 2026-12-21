@@ -4,12 +4,12 @@ AI 에이전트 여럿에게 역할을 나눠 맡겨 풀스택 웹 기능을 만
 
 > **English summary**
 >
-> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature starts with an interview that records unstated intent in `BRIEF.md`, then moves through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Thirteen roles own the steps, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a verdict, every test must fail before the code that passes it is written, and fixed defects are turned into checks or rules. Both runtimes are generated from the same sources in `.agents/`. Documentation is in Korean.
+> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature starts with an interview that records unstated intent in `DESIGN.md`, then moves through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Thirteen roles own the steps, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a verdict, every test must fail before the code that passes it is written, and fixed defects are turned into checks or rules. Both runtimes are generated from the same sources in `.agents/`. Documentation is in Korean.
 
 ## 특징
 
-- 바로 만들기 시작하지 않고, 요청에 적히지 않은 의도부터 묻습니다. 리더가 질문마다 추천 답을 붙여 인터뷰하고, 요구사항은 이 문답에 근거가 있을 때만 씁니다.
-- 만드는 쪽과 확인하는 쪽이 다릅니다. 설계는 PM이 승인하고, 구현은 경계 검증 역할과 리뷰어 넷이 봅니다. 자기가 만든 걸 자기가 승인하는 일은 없습니다.
+- 작업을 Quick, Standard, Feature로 나눕니다. 문구 수정은 직접 확인하고, 일반 수정은 독립 검토를 거칩니다. 새 기능과 위험한 변경에는 전체 리뷰를 적용합니다.
+- 새 기능은 인터뷰와 승인 절차를 거칩니다. 설계와 구현은 바뀌는 영역만 맡기고, API 연동은 구현자와 다른 역할이 검증합니다.
 - 명세를 먼저 정하고(SDD), 테스트가 실패하는 걸 본 다음에 구현합니다(TDD). PRD 수용 기준에서 테스트, 판정까지 ID로 이어 두고 레드와 그린은 커밋을 따로 남깁니다.
 - 글로 적은 규칙보다 검사를 더 믿습니다. 고친 결함은 검사나 규칙으로 남기고, 구조와 크기, 중복, 테스트 약화는 스크립트와 린트가 봅니다.
 - 사람이 멈춰서 볼 지점과 반복 횟수 한도를 정해 뒀습니다. 한도에 닿으면 에이전트가 계속 붙들고 있지 않고 사람에게 넘깁니다.
@@ -33,9 +33,9 @@ AI 에이전트 여럿에게 역할을 나눠 맡겨 풀스택 웹 기능을 만
 
 ## 빠른 시작
 
-**필요한 것**: Codex 또는 Claude Code, Git, Node 22와 pnpm, Java 21(백엔드)
+Codex 또는 Claude Code, Git, Node 22.13 이상이 필요합니다. 프런트엔드는 pnpm을, 백엔드 검사는 Java 21, Gradle Wrapper, Python 3.9 이상과 파일 잠금이 지원되는 환경을 사용합니다.
 
-1. GitHub의 **Use this template**으로 새 저장소를 만듭니다. 기존 프로젝트에 넣으려면 `.agents/`, `.codex/`, `.claude/`, `AGENTS.md`, `frontend/AGENTS.md`, `backend/AGENTS.md`, `docs/TESTING.md`를 복사하고 `AGENTS.md`의 프로젝트 설명을 고칩니다. CI도 같이 쓰려면 `.github/`까지 복사합니다.
+1. GitHub의 **Use this template**으로 저장소를 만듭니다. 기존 프로젝트에는 하네스 디렉터리와 `AGENTS.md`, [작업 기록 규칙](_workspace/AGENTS.md), 문서와 Git 제외 규칙을 기존 설정과 대조해서 반영하세요. 이미 쓰던 기능은 [이전 형식](#기능마다-남는-파일)을 확인하세요.
 2. `docs/`의 문서 양식을 프로젝트에 맞게 채웁니다. PRD의 `### FR-001.`, `#### AC-001-01.` 같은 제목 형식은 그대로 둡니다.
 3. Codex를 쓴다면 `~/.codex/config.toml`에 `features.multi_agent_v2 = true`와 `agents.max_concurrent_threads_per_session = 5`를 넣습니다. 여러 역할을 동시에 띄우려면 필요합니다. Claude Code는 따로 설정할 게 없습니다.
 4. 기능 개발을 요청합니다. 예: "fullstack-feature로 게시글 상세 기능을 추가해줘 (PRD FR-002)"
@@ -44,11 +44,23 @@ AI 에이전트 여럿에게 역할을 나눠 맡겨 풀스택 웹 기능을 만
 
 역할 원본을 고쳤으면 `node .agents/scripts/sync-agents.mjs`로 런타임별 파일을 다시 만들어 주세요.
 
+## 작업 분류
+
+[작업 분류표](.agents/CHANGE_CLASSIFICATION.md)에 따라 바꾸는 동작과 위험을 확인합니다. 구현 도중 범위가 커지면 다시 분류합니다.
+
+| 모드 | 예 | 검토 |
+|---|---|---|
+| Quick | 동작과 접근성에 영향이 없는 오탈자 수정 | 작업자 자체 검토 |
+| Standard | 기존 화면의 정렬 변경, 한 영역의 버그 수정 | `change-reviewer`의 독립 검토 |
+| Feature | 새 화면, 새 엔드포인트, 실제 API 응답 변경, 여러 계층에 걸친 변경 | 아래 설계·승인 절차와 전체 리뷰 |
+
+인증·권한, 개인정보, 저장·삭제 등 고위험 변경은 `Critical`로 표시하고 전체 리뷰를 진행합니다. 필수 검사 중 실행하지 못한 항목은 통과로 기록할 수 없습니다. [고위험 검사](.agents/skills/code-review/SKILL.md#정적-검사-준비)
+
 ## 요구사항에서 통합까지
 
 ```mermaid
 flowchart LR
-  A[0. 요구사항<br/>인터뷰 · BRIEF.md] --> B[1. 설계<br/>API · 화면 · DB]
+  A[0. 요구사항<br/>인터뷰 · DESIGN.md] --> B[1. 설계<br/>API · 화면 · DB]
   B --> C[2. 구현<br/>목 우선 · 레드→그린]
   C --> D[3. 경계 검증<br/>PASS · FIX · REDO]
   D -->|FIX| C
@@ -59,8 +71,8 @@ flowchart LR
 
 | 단계 | 하는 일 | 맡는 역할 |
 |---|---|---|
-| 0. 요구사항 | 사용자를 인터뷰해 의도를 `BRIEF.md`에 남기고, 검증할 수 있는 항목으로 나눕니다 | 리더, `feature-pm` |
-| 1. 설계 | API, 화면, DB를 설계하고 서로 맞춘 뒤 PM이 승인합니다 | `api-designer`, `ui-designer`, `db-migrator` |
+| 0. 요구사항 | 사용자를 인터뷰해 의도를 `DESIGN.md`에 남기고, 검증할 수 있는 항목으로 나눕니다 | 리더, `feature-pm` |
+| 1. 설계 | 바뀌는 영역을 설계하고 PM 검토와 사용자 승인을 기록합니다 | 필요한 설계자와 PM |
 | 2. 구현 | 테스트와 목을 먼저 만들고, 엔드포인트마다 경계를 확인합니다 | `backend-impl`, `frontend-impl`, `boundary-verifier` |
 | 3. 경계 검증 | 전체 결과를 보고 통과, 수정, 재설계 중 하나로 판정합니다 | `boundary-verifier` |
 | 4. 통합 | 코드 리뷰 뒤 테스트를 돌려 요구사항별로 판정하고, 고친 결함의 교훈을 남깁니다 | `code-review`, `test-suite`, `feature-pm` |
@@ -75,7 +87,7 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 | 요구사항을 정리했을 때 | 요구사항과 근거, 범위에서 뺀 후보를 확인합니다 |
 | 화면을 설계하기 전 | 리더가 실제 서비스 화면을 3~5개 보여 주면 그중에서 방향을 고릅니다 |
 | 근거가 부족한 큰 결정이 있을 때 | 그 결정만 답하면 됩니다. 나머지는 멈추지 않고 진행합니다 |
-| 설계가 승인됐을 때 | 구현에 들어가기 전에 한 번 직접 보는 게 좋습니다 |
+| 설계를 확정할 때 | 범위와 PRD 수용 기준, 변경할 계약을 확인합니다. 승인 근거와 승인 커밋을 남긴 뒤 구현합니다 |
 | 반복 한도에 닿았을 때 | 설계 검토 3회, 같은 지적의 수정 2회, 재설계 2회, 같은 테스트 실패 2회를 넘으면 사람이 정합니다. 단계별로 어떻게 처리하는지는 [설계 노트](.agents/DESIGN.md#사람이-개입하는-때)에 있습니다 |
 
 ### 기능마다 남는 파일
@@ -84,21 +96,20 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 
 | 파일 | 단계 | 내용 |
 |---|---|---|
-| `BRIEF.md` | 0 | 요청 원문, 인터뷰 문답, 참고 화면 |
-| `requirements.json` | 0 | 요구사항, 근거, PRD 수용 기준, `test_steps`, 통과 여부 |
-| `API.openapi.yaml`, `UI.md`, `DB.md` | 1 | 설계 |
-| `DESIGN_REVIEW.md` | 1 | 설계 검토, 수정 대상 표, 승인 파일의 해시 |
-| `BOUNDARY_REVIEW.md` | 2~3 | 경계 검증 판정, 레드·그린 커밋, 범위 밖 변경 |
-| `INTEGRATION_REPORT.md` | 4 | 코드 리뷰 결과, 요구사항별 판정, 커버리지, 교훈 |
+| `requirements.json` | 0~4 | 요구사항, PRD 수용 기준, 위험과 역할, 검증 단계와 통과 여부 |
+| `DESIGN.md` | 0~1 | 요청 원문과 문답, 설계, 수정 대상, 검증 책임과 승인 근거 |
+| `INTEGRATION_REPORT.md` | 2~4 | TDD와 경계 검증, 필수 검사, 리뷰, 커버리지, 교훈과 최종 판정 |
 
-실제로 남은 기록은 [예제](examples/game-detail/)에 있습니다.
+API, UI, DB 명세는 바뀌는 부분에만 추가합니다. 기존 PRD의 수용 기준으로 충분하면 그 ID를 연결합니다. 새 동작이나 변경된 기준은 설계와 함께 승인받고 해당 PRD 절을 갱신합니다. [기능 기록과 단계별 명령](_workspace/AGENTS.md#기능-폴더)
+
+[이전 형식의 예제](examples/game-detail/)는 그대로 보존합니다. 기존 프로젝트를 전환할 때만 전환 직전의 기능 slug를 [기존 기능 목록](.agents/scripts/legacy-features.json)에 등록하세요. 새 기능은 `record_version: 2`를 사용합니다.
 
 ## 스킬
 
 | 스킬 | 언제 쓰나 |
 |---|---|
-| [`fullstack-feature`](.agents/skills/fullstack-feature/SKILL.md) | API 계약, 화면, DB 중 둘 이상을 함께 바꾸는 기능. 위 다섯 단계를 거칩니다 |
-| [`single-layer-change`](.agents/skills/single-layer-change/SKILL.md) | 한 영역만 바꾸는 수정과 버그 수정. 한 에이전트가 의도 확인, TDD, 군더더기 정리, 코드 리뷰를 거칩니다 |
+| [`fullstack-feature`](.agents/skills/fullstack-feature/SKILL.md) | Feature의 요구사항부터 구현, 경계 검증과 통합까지 진행합니다 |
+| [`single-layer-change`](.agents/skills/single-layer-change/SKILL.md) | Quick과 Standard의 의도 확인, 테스트, 구현, 검토를 진행합니다 |
 | [`code-review`](.agents/skills/code-review/SKILL.md) | 구현·설계·보안·정적 분석 리뷰어 넷이 동시에 보고, 서로의 발견을 교차 확인합니다. 수정안은 요청할 때만 diff로 제안합니다 |
 | [`harness-retro`](.agents/skills/harness-retro/SKILL.md) | 기능이 몇 개 쌓였을 때 기록에서 반복된 마찰을 찾고, 사용자와 함께 판단해 승인한 것만 검사나 규칙으로 바꿉니다 |
 | [`agent-creator`](.agents/skills/agent-creator/SKILL.md) | 역할 원본을 만들거나 고칩니다 |
@@ -107,13 +118,13 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 
 ## 작업 끝에 도는 검사
 
-에이전트가 `git diff --check`로 작업을 마무리하면 훅이 아래 검사를 돌리고 결과를 바로 보여 줍니다. 훅은 알려 주기만 하고 막지는 않습니다. 병합을 막는 건 CI입니다. 검사마다 왜 넣었는지는 [설계 노트](.agents/DESIGN.md#검사별-설명)에 있습니다.
+`git diff --check HEAD`를 실행하면 완료 훅이 공통 검사에 변경한 영역의 검사를 더합니다. 하네스 변경은 스크립트 테스트, 앱 변경은 해당 앱 검사, 공유 입력과 미분류 변경은 구성된 전체 검사를 실행합니다. 앱을 만들기 전에는 하네스만 검사합니다. 실패와 미실행은 원인을 해결하고 다시 확인하세요. 훅은 결과를 알려 주며 병합 여부는 저장소 CI 설정에 따릅니다.
 
 | 검사 | 확인하는 것 |
 |---|---|
 | 역할 동기화 | 생성된 역할 파일이 `.agents/agents/` 원본과 같은지 |
 | 요구사항 추적 | 수용 기준 → 요구사항 → 테스트 태그 → 판정의 ID 연결이 끊기지 않았는지 |
-| 기능 기록 | 코드 리뷰, 커버리지, 교훈 절이 있는지, 레드·그린 커밋이 main 기록에 있는지, 요구사항 근거가 `BRIEF.md`에 그대로 있는지 |
+| 기능 기록 | 요구사항의 근거, 승인 커밋, 레드·그린 기록, 필수 검사, 코드 리뷰와 최종 판정 |
 | 문서 경로 | README, `AGENTS.md`, `docs/`, `.agents/`의 링크와 경로가 실제로 있는지 |
 | 프런트엔드 린트 | FSD 의존 방향, 파일 300줄·함수 150줄·복잡도 20. 이미 넘던 파일은 [기준선](frontend/eslint-baseline.json)까지만 허용 |
 | 안 쓰는 코드, 중복 | knip은 안 쓰는 파일과 export, 의존성을 찾고, jscpd는 중복이 1.5%를 넘으면 잡습니다 |
@@ -127,6 +138,13 @@ PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할
 CI는 위 검사에 더해 프런트엔드를 빌드 한 번으로 묶고, 린트·단위 테스트 잡과 E2E 두 조각을 동시에 돌립니다. 빌드, ESLint, Playwright 브라우저는 캐시합니다. `frontend/package.json`이 생기기 전에는 하네스 검사만 돕니다.
 
 백엔드 테스트는 PostgreSQL 컨테이너를 한 번만 띄우고 클래스마다 템플릿에서 복사한 새 데이터베이스를 씁니다. 방법은 [백엔드 규칙](backend/AGENTS.md#테스트-작성과-실행)에 있습니다.
+
+같은 후보에서 전체 검사를 직접 실행하려면 아래 명령을 사용하세요. Feature의 통합 단계에는 [별도 필수 검사](_workspace/AGENTS.md#통합-보고서)가 있습니다.
+
+```sh
+git diff --check HEAD
+printf '%s\n' '{"tool_input":{"command":"git diff --check HEAD"}}' | node .agents/hooks/post-diff-check.mjs --full
+```
 
 ## 토큰 사용량 확인
 
@@ -162,7 +180,7 @@ Codex는 조회할 때 로컬 색인(`$CODEX_HOME/state_5.sqlite`, 기본 경로
 │   ├── CODE_SMELLS.md        구현자의 군더더기 정리와 리뷰어의 냄새 목록
 │   ├── DESIGN.md             하네스 설계 노트
 │   ├── RUNTIME.md            Codex와 Claude Code의 도구 이름 대응
-│   ├── agents/               역할 정의 13개
+│   ├── agents/               역할 정의 14개
 │   ├── skills/               스킬 5개
 │   ├── scripts/              검사와 집계 스크립트
 │   ├── evals/                하네스 변경 효과를 재는 eval
@@ -198,7 +216,7 @@ Codex는 조회할 때 로컬 색인(`$CODEX_HOME/state_5.sqlite`, 기본 경로
 - 훅은 결과를 알려 줄 뿐 막지 않습니다. 병합까지 막고 싶다면 프로젝트 CI에 검사를 넣고 필수 검사로 지정하세요. 색 대비 같은 화면 규칙은 아직 린트로 강제하지 못해서, 역할의 자체 점검과 리뷰에 맡기고 있습니다.
 - 기능 eval은 설계 승인까지, 역할 eval은 경계 검증 역할 하나만 봅니다. 구현과 코드 리뷰 역할까지 넓히는 게 다음 일입니다.
 - Claude Code에서 리더가 절차를 건너뛰는 건 문서 규칙과 사후 기록 검사로만 막습니다. 실행 도중에 강제할 방법은 아직 없습니다.
-- `BRIEF.md`도 결국 에이전트가 씁니다. 사용자가 정말 그렇게 말했는지는 Phase 0에서 사용자가 확인하는 수밖에 없습니다.
+- `DESIGN.md`도 결국 에이전트가 씁니다. 사용자가 정말 그렇게 말했는지는 Phase 0에서 사용자가 확인하는 수밖에 없습니다.
 - 교훈 검사는 반영했다고 적은 파일이 있는지만 봅니다. 그 파일이 정말 그 결함을 막는지는 코드 리뷰가 판단합니다.
 - 테스트 약화 검사는 정규식으로 diff를 훑기 때문에 오탐이 있습니다. 그래서 막지 않고 표시만 합니다.
 - 프런트엔드 CI 구조는 실제 프로젝트에서 조각별 실행이 통과하는 것까지만 확인했습니다. CI 전체 시간이 얼마나 줄었는지는 아직 재지 못했습니다.

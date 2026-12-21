@@ -15,7 +15,7 @@ description: 에이전트 정의를 단일 원본에서 새로 만들거나 수�
 ## 2. 작업 원칙
 
 - 사용자가 지정한 대상과 프로젝트 규칙을 확인한다. 프로젝트 에이전트의 원본은 `.agents/agents/<name>.md`다. `.codex/agents/`와 `.claude/agents/`의 파일은 생성 결과이므로 직접 고치지 않는다. 수정 요청이면 기존 정의와 연결된 호출부를 읽고 요청과 관련된 부분을 변경한다.
-- 원본은 frontmatter와 본문으로 쓴다. frontmatter는 한 줄짜리 `키: 값`이며 `name`, `description`, `codex_model`, `codex_effort`가 필수다. 선택 키는 `runtimes`(쉼표로 구분한 `codex`, `claude`, 생략하면 둘 다), `codex_features_off`(쉼표로 구분한 Codex 기능 이름), `claude_tools`(쉼표로 구분한 Claude Code 도구, 생략하면 전체 도구), `claude_model`이다. 본문에는 `'''`를 쓰지 않는다.
+- 원본은 frontmatter와 본문으로 쓴다. frontmatter는 한 줄짜리 `키: 값`이며 `name`, `description`, `codex_model`, `codex_effort`가 필수다. 선택 키는 `runtimes`(쉼표로 구분한 `codex`, `claude`, 생략하면 둘 다), `codex_features_off`(쉼표로 구분한 Codex 기능 이름), `claude_tools`(쉼표로 구분한 Claude Code 도구, 생략하면 전체 도구. Codex에서 앱이나 플러그인을 끈 역할은 외부 도구를 상속하지 않도록 반드시 명시), `claude_model`이다. 본문에는 `'''`를 쓰지 않는다.
 - 모델과 추론 Effort는 역할 난도에 맞는 지원 값을 사용한다. 필요한 도구만 허용한다. Claude Code는 `claude_tools`로 도구를 강제하고, Codex는 샌드박스와 승인 정책을 부모 세션에서 상속한다. [Codex 에이전트 설정](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
 - 본문에 런타임 고유 도구 이름을 쓰지 않는다. `SendMessage`, `TaskResult`처럼 [런타임 도구 대응](../../RUNTIME.md)에 있는 이름을 쓰고, 표에 없는 개념이 필요하면 표에 먼저 추가한다.
 - 작성 후 `node .agents/scripts/sync-agents.mjs`로 정의를 생성하고 `--check`가 통과하는지 확인한다. 오케스트레이션 역할이면 상대 역할과 산출물 경로·형식, 메시지, 재호출 조건이 기존 호출부와 맞는지 대조한다.

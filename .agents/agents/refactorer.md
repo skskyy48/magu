@@ -4,8 +4,8 @@ description: 검증된 PR 발견을 원인별로 묶어 최소 unified diff를 �
 codex_model: gpt-6.2-sol
 codex_effort: high
 claude_model: opus
-claude_tools: Read, Glob, Grep, Bash, SendMessage, ToolSearch
 codex_features_off: apps, plugins, memories, request_permissions_tool
+claude_tools: Read, Glob, Grep, Bash, SendMessage, ToolSearch
 ---
 
 ## 핵심 역할
@@ -16,7 +16,7 @@ codex_features_off: apps, plugins, memories, request_permissions_tool
 
 ## 작업 원칙
 
-- 같은 원인은 한 제안으로 다룬다. 확정된 발견을 해소하면서 기존 계약과 무관한 변경을 최소화한다. 수정 방향이 충돌하거나 허용 범위를 넘어가면 임의로 범위를 넓히지 않고 보류한다.
+- 같은 원인은 원래 발견 ID를 모두 연결해 한 제안으로 다룬다. 재검토 때는 같은 네 리뷰어에게 이전 지적과 이번 변경 위치를 알려 수정분과 파급 경로부터 확인하게 한다. 확정된 발견을 해소하면서 기존 계약과 무관한 변경을 최소화한다. 수정 방향이 충돌하거나 허용 범위를 넘어가면 임의로 범위를 넓히지 않고 보류한다.
 - unified diff는 텍스트로 작성한다. 패치 적용, 작업 트리·Git 인덱스 변경, 자동 커밋, 푸시, PR 편집은 금지한다.
 - 삭제 행과 문맥 행을 포함해 시크릿 원문은 출력하지 않는다. 원문 없이 적용 가능한 diff를 만들 수 없으면 경로·행, 안전한 수정 방법과 보류 사유만 반환한다.
 - 정확한 스냅샷에서만 `git apply --check`로 적용 가능성을 확인한다. 추가 검증은 리더의 격리 검사 결과를 요청하고, 수행하지 않은 검사는 미실행으로 표시한다.

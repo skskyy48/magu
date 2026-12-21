@@ -1,0 +1,46 @@
+// 격리 사본에서 -I로 적용한다. 프로젝트의 build와 check에는 연결하지 않는다.
+rootProject { project ->
+    project.plugins.withId('java') {
+        def tools = project.configurations.detachedConfiguration(
+            project.dependencies.create('net.sourceforge.pmd:pmd-cli:7.10.0'),
+            project.dependencies.create('net.sourceforge.pmd:pmd-java:7.10.0'))
+        def reports = project.file(project.property('reviewOutput'))
+        def checks = [
+            javaStatic: ['check', '-R', 'category/java/errorprone.xml', '--no-cache', '--no-progress'],
+            complexity: ['check', '-R', 'category/java/design.xml/CyclomaticComplexity', '--no-cache', '--no-progress'],
+            duplicates: ['cpd', '--minimum-tokens', '100', '--language', 'java']
+        ]
+        ['base', 'head'].each { side ->
+            checks.each { name, options ->
+                project.tasks.register(side + name.capitalize(), JavaExec) {
+                    classpath = tools
+                    mainClass = 'net.sourceforge.pmd.cli.PmdCli'
+                    workingDir = side == 'base' ? new File(reports, 'base/backend') : project.projectDir
+                    // 기준판과 비교해 추가된 진단만 실패시킨다. 실행 오류는 그대로 전파한다.
+                    args options + ['-d', 'src', '-f', 'xml', '--no-fail-on-violation']
+                    def report = new File(reports, side + '-' + name + '.xml')
+                    if (name == 'duplicates') {
+                        doFirst { standardOutput = report.newOutputStream() }
+                    } else {
+                        args '-r', report.path
+                    }
+                }
+            }
+        }
+        project.tasks.register('reviewClasspath') {
+            doLast {
+                def modules = [:].withDefault { [] }
+                ['runtimeClasspath', 'testRuntimeClasspath'].each { name ->
+                    project.configurations.getByName(name).resolvedConfiguration.resolvedArtifacts.each {
+                        modules[it.moduleVersion.id.toString()] << name
+                    }
+                }
+                if (!modules) throw new GradleException('해석된 의존성이 없습니다')
+                reports.mkdirs()
+                new File(reports, 'gradle.lockfile').text = modules.sort().collect { id, names ->
+                    id + '=' + names.unique().join(',')
+                }.join('\n') + '\n'
+            }
+        }
+    }
+}

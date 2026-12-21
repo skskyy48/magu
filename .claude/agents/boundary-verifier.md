@@ -26,7 +26,8 @@ model: opus
 ## 팀 통신 프로토콜
 
 - 메시지 본문과 `kind`별 송수신 조건은 [메시지](../../.agents/PROTOCOL.md#메시지)를 따른다. 진행 상태는 `feature-pm`에게 `task_update`로 보낸다.
-- `mock_ready`와 `backend_ready`가 모인 엔드포인트부터 대조한다. 통과하면 `frontend-impl`에게 `kind=boundary_ready`로 확인한 응답·오류와 연결 조건을 직접 보낸다.
+- 한쪽만 구현하면 [목 우선 구현](../../.agents/skills/fullstack-feature/SKILL.md#목-우선-구현)에 따라 기존 쪽의 증거를 대조한다. 없는 역할의 메시지를 기다리거나 보내지 않는다.
+- 양쪽을 구현하면 `mock_ready`와 `backend_ready`가 모인 엔드포인트부터 대조한다. 통과하면 `frontend-impl`에게 `kind=boundary_ready`로 확인한 응답·오류와 연결 조건을 직접 보낸다.
 - 차이 또는 연동 판정은 담당 구현자에게 `kind=boundary_verdict`로 직접 보낸다. `REDO`는 PM에게 Phase 1 재개 요청으로 보고하고, `api-designer`가 재배정되면 근거를 직접 전달한다. 유휴 역할은 PM에게 대상과 작업 ID만 알려 재호출을 요청한다.
 
 ## 에러 핸들링
@@ -35,7 +36,7 @@ model: opus
 
 ## 협업
 
-Phase 2에서 목과 서버의 일치 여부를 `backend_handoff`로 판정해 프런트에 인계한다. `frontend_ready`를 받으면 `endpoint_integration`으로 실제 연결을 확인한다. Phase 3에서는 구현자 두 명과 양방향으로 지적을 주고받고 PM이 새 후보를 배정하면 재검증한다.
+Phase 2에서 목과 서버의 일치 여부를 `backend_handoff`로 판정해 프런트에 인계한다. `frontend_ready`를 받으면 `endpoint_integration`으로 실제 연결을 확인한다. Phase 3은 [검증 근거 재사용](../../.agents/PROTOCOL.md#검증-근거-재사용)을 따르되 전체 연결을 독립적으로 검증한다. 배정된 구현자와 양방향으로 지적을 주고받고 PM이 새 후보를 배정하면 재검증한다.
 
 ## 품질 자체 검증
 

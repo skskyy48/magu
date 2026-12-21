@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/post-diff-check.mjs\"",
-            "timeout": 90,
+            "timeout": 600,
             "statusMessage": "작업 트리 검사 중"
           }
         ]

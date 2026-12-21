@@ -7,14 +7,16 @@
 //   검사 설정   — 테스트 러너·린트(크기 기준선 포함)·안 쓰는 코드·중복 코드·타입·빌드·CI 설정에서 줄을 지우거나 바꿨다.
 // 표시는 판정이 아니다. 리뷰어가 표시마다 "실패를 숨기려는 변경인가, diff 안의 근거로 정당한가"를 읽고 판단한다.
 // 그래서 표시가 있어도 종료 코드는 0이다. 사용법 오류와 git 실패만 2로 끝난다.
-// 사용: node .agents/scripts/check-test-gates.mjs --base <rev> [--head <rev>] [--root <저장소>]
-//       --head를 생략하면 작업 트리(스테이징과 추적하지 않는 새 파일 포함)를 기준과 비교한다.
+// 사용: node .agents/scripts/check-test-gates.mjs --base <rev> [--head <rev> | --staged] [--root <저장소>]
+//       기본 작업 트리, --staged는 인덱스만 비교한다. --locations는 표시와 위치만 JSON으로 출력한다.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
+const paths = args.includes("--") ? args.splice(args.indexOf("--") + 1) : [];
+const staged = args.includes("--staged");
 const opt = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
@@ -22,20 +24,20 @@ const opt = (name) => {
 const root = opt("--root") ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const base = opt("--base");
 const head = opt("--head");
-if (!base) {
-  console.error("사용: check-test-gates.mjs --base <rev> [--head <rev>] [--root <저장소>]");
+if (!base || (head && staged)) {
+  console.error("사용: check-test-gates.mjs --base <rev> [--head <rev> | --staged] [--root <저장소>]");
   process.exit(2);
 }
 
 const git = (...a) => {
-  const r = spawnSync("git", a, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
+  const r = spawnSync("git", ["-c", "core.quotePath=false", ...a], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
   if (r.status !== 0) {
     console.error(`git ${a.join(" ")} 실패: ${r.stderr.trim()}`);
     process.exit(2);
   }
   return r.stdout;
 };
-const range = head ? [`${base}..${head}`] : [base];
+const range = [...(head ? [`${base}..${head}`] : staged ? ["--cached", base] : [base]), "--", ...paths];
 const diffOpts = ["--no-ext-diff", "--no-textconv", "-M"];
 
 const isTest = (f) => /(^|\/)(tests?|__tests__|e2e)\/|\.(spec|test)\.[cm]?[jt]sx?$|Tests?\.java$/.test(f);
@@ -61,10 +63,10 @@ let newLine = 0;
 for (const line of git("diff", ...diffOpts, "-U0", ...range).split("\n")) {
   if (line.startsWith("diff --git ")) cur = null;
   else if (line.startsWith("--- ")) {
-    const path = line.slice(4).replace(/^a\//, "");
+    const path = line.slice(4).split("\t")[0].replace(/^a\//, "");
     if (path !== "/dev/null") cur = { path, removed: [], added: [] };
   } else if (line.startsWith("+++ ")) {
-    const path = line.slice(4).replace(/^b\//, "");
+    const path = line.slice(4).split("\t")[0].replace(/^b\//, "");
     cur = { ...(cur ?? { removed: [], added: [] }), path: path === "/dev/null" ? cur.path : path };
     files.set(cur.path, cur);
   } else if (line.startsWith("@@")) {
@@ -76,8 +78,9 @@ for (const line of git("diff", ...diffOpts, "-U0", ...range).split("\n")) {
 }
 
 // 작업 트리 비교는 추적하지 않는 새 파일을 모두 추가한 줄로 본다.
-if (!head) {
-  for (const path of git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean)) {
+if (!head && !staged) {
+  for (const path of git("ls-files", "--others", "--exclude-standard", "-z", "--", ...paths).split("\0").filter(Boolean)) {
+    if (!lstatSync(join(root, path)).isFile()) continue;
     const text = readFileSync(join(root, path), "utf8");
     files.set(path, { path, removed: [], added: text.split("\n").map((t, i) => ({ n: i + 1, text: t })) });
   }
@@ -119,10 +122,14 @@ for (const f of files.values()) {
   if (isConfig(f.path) && f.removed.length) mark("검사 설정", `${f.path}:${f.removed[0].n} (base)`, `삭제 ${f.removed.length}줄, 추가 ${f.added.length}줄`);
 }
 
-if (marks.length) {
-  console.log("| 표시 | 위치 | 내용 |\n|---|---|---|");
-  for (const m of marks) console.log(`| ${m.kind} | ${m.where} | ${m.detail} |`);
-  console.log("");
+if (args.includes("--locations")) {
+  console.log(JSON.stringify(marks.map(({ kind, where }) => ({ kind, where }))));
+} else {
+  if (marks.length) {
+    console.log("| 표시 | 위치 | 내용 |\n|---|---|---|");
+    for (const m of marks) console.log(`| ${m.kind} | ${m.where} | ${m.detail} |`);
+    console.log("");
+  }
+  const counts = Object.entries(Object.groupBy(marks, (m) => m.kind)).map(([k, v]) => `${k} ${v.length}`);
+  console.log(`테스트 약화 검사: 표시 ${marks.length}건${counts.length ? ` (${counts.join(", ")})` : ""}`);
 }
-const counts = Object.entries(Object.groupBy(marks, (m) => m.kind)).map(([k, v]) => `${k} ${v.length}`);
-console.log(`테스트 약화 검사: 표시 ${marks.length}건${counts.length ? ` (${counts.join(", ")})` : ""}`);

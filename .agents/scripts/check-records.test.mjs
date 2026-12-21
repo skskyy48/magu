@@ -32,6 +32,7 @@ const repo = (files) => {
   git(dir, "switch", "-q", "-");
   git(dir, "commit", "-q", "--allow-empty", "-m", "green");
   const green = git(dir, "rev-parse", "--short", "HEAD");
+  write(dir, { ".agents/scripts/legacy-features.json": JSON.stringify(["a", "old", "wip"]) });
   const fill = (body) => body.replaceAll("{RED}", red).replaceAll("{GREEN}", green).replaceAll("{SIDE}", side);
   write(dir, Object.fromEntries(Object.entries(files).map(([k, v]) => [k, fill(v)])));
   return dir;
@@ -270,7 +271,7 @@ test("기준 파일에 brief 예외가 있으면 BRIEF.md 누락을 경고로만
   assert.match(r.out, /경고: a: 기준 파일 예외 \(brief\)/);
 });
 
-// 실제 프로젝트 회고에서: 교훈 표에 "생긴다"고 적고 형태를 `없음`으로 둬 후속 과제로만 넘겼다.
+// 회고 2026-12-09 제안 3: 교훈 표에 "생긴다"고 적고 형태를 `없음`으로 둬 후속 과제로만 넘겼다.
 test("교훈 행이 다시 생긴다고 판단했는데 형태가 없음이면 실패한다", () => {
   const recurring = "## 교훈\n\n| 발견 | 다시 생길까 | 형태 | 반영 위치 |\n|---|---|---|---|\n| live 스펙이 계약을 못 따라감 | 생긴다: 정기 실행이 없다 | 없음 | - |\n| 문구 오타 | 안 생긴다: 원인이 없다 | 없음 | - |\n";
   const r = run(repo(feature("a", `# 통합\n\n${reviewLink}\n${coverage}\n${recurring}`, reviewFile)));
@@ -279,7 +280,7 @@ test("교훈 행이 다시 생긴다고 판단했는데 형태가 없음이면 �
   assert.doesNotMatch(r.out, /문구 오타/);
 });
 
-// 실제 프로젝트 회고에서: 화면을 만든 뒤에야 원하는 모습과 다름을 알아 머지 뒤 화면 수정이 이어졌다.
+// 회고 2026-12-09 제안 4: 화면을 만든 뒤에야 원하는 모습과 다름을 알아 머지 뒤 화면 수정이 이어졌다.
 test("UI.md가 있는 기능은 내용이 있는 `## 참고 화면` 절이 있어야 한다", () => {
   let r = run(repo(feature("a", integratedReport, { ...reviewFile, "_workspace/features/a/UI.md": "# UI\n\n## 화면\n\n목록\n" })));
   assert.equal(r.code, 1);

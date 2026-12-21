@@ -1,230 +1,137 @@
 # Magu
 
-AI 에이전트 여럿에게 역할을 나눠 맡겨 풀스택 웹 기능을 만드는 하네스입니다. Codex와 Claude Code에서 돌아갑니다. 요구사항을 정할 때부터 설계 승인, 목 우선 구현, 경계 검증, 코드 리뷰, 통합 테스트까지 단계마다 누가 맡았고 무엇을 보고 넘어갔는지 기록이 남습니다. 스택은 Next.js와 Spring Boot를 기준으로 잡았습니다.
+**Magu는 Codex와 Claude Code에서 작업 범위와 위험에 따라 개발 절차를 고르는 하네스입니다.** Next.js와 Spring Boot 프로젝트를 기준으로 만들었습니다.
+
+작은 수정은 작업자가 직접 확인하고, 동작이 바뀌면 독립 검토를 거칩니다. 새 기능은 요구사항과 설계를 승인받은 뒤 구현하고 테스트 결과까지 기록합니다.
+
+[빠른 시작](#빠른-시작) · [작업 분류](#작업-분류) · [기능 기록](#기능마다-남는-파일) · [완료 검사](#작업-끝에-도는-검사) · [토큰 사용량](#토큰-사용량-확인)
 
 > **English summary**
 >
-> Magu is a multi-agent harness for building full-stack web features with Codex and Claude Code. A feature starts with an interview that records unstated intent in `DESIGN.md`, then moves through requirements, API/UI/DB design approval, mock-first implementation, contract boundary checks, code review, and integration tests. Thirteen roles own the steps, and no role approves its own output. Requirements trace from a PRD acceptance criterion to a tagged test and a verdict, every test must fail before the code that passes it is written, and fixed defects are turned into checks or rules. Both runtimes are generated from the same sources in `.agents/`. Documentation is in Korean.
+> Magu is a development harness for Codex and Claude Code. It selects a workflow based on scope and risk, from self-reviewed copy edits to full-stack features with design approval and integration tests. Both runtimes share 14 role definitions. Token usage is tracked locally.
 
-## 특징
+## 경량화로 달라진 점
 
-- 작업을 Quick, Standard, Feature로 나눕니다. 문구 수정은 직접 확인하고, 일반 수정은 독립 검토를 거칩니다. 새 기능과 위험한 변경에는 전체 리뷰를 적용합니다.
-- 새 기능은 인터뷰와 승인 절차를 거칩니다. 설계와 구현은 바뀌는 영역만 맡기고, API 연동은 구현자와 다른 역할이 검증합니다.
-- 명세를 먼저 정하고(SDD), 테스트가 실패하는 걸 본 다음에 구현합니다(TDD). PRD 수용 기준에서 테스트, 판정까지 ID로 이어 두고 레드와 그린은 커밋을 따로 남깁니다.
-- 글로 적은 규칙보다 검사를 더 믿습니다. 고친 결함은 검사나 규칙으로 남기고, 구조와 크기, 중복, 테스트 약화는 스크립트와 린트가 봅니다.
-- 사람이 멈춰서 볼 지점과 반복 횟수 한도를 정해 뒀습니다. 한도에 닿으면 에이전트가 계속 붙들고 있지 않고 사람에게 넘깁니다.
-- Codex와 Claude Code가 같은 원본을 씁니다. 역할 정의는 `.agents/`에 한 번만 쓰고, 두 런타임용 파일은 거기서 만들어 냅니다.
-
-## 버전별 효과
-
-하네스를 고칠 때마다 실제 프로젝트에 돌려서 재 봤습니다. 버전별로 자세한 내용은 [CHANGELOG](CHANGELOG.md)에 있습니다.
-
-| 바꾼 것 | 결과 |
+| 항목 | 현재 방식 |
 |---|---|
-| 그린 뒤 점검, 코드 리뷰, 요구사항 근거 (v0.3) | 같은 요청의 변경 973줄 → 608줄, 36분 → 19분 |
-| 수정 대상 표와 범위 검사 (v0.4) | 범위가 부풀기 쉬운 요청의 eval 통과 1/3 → 3/3 |
-| 경계 검증 역할 eval (v0.5) | 실제 결함 3/3 검출, 머지 때 놓친 결함 2개 새로 발견 |
-| 테스트 약화 검사 (v0.7) | 머지된 PR 8개에서 요구사항 테스트 삭제 2건 표시 |
-| 교훈 절차 (v0.9) | fix 커밋 41개 중 반복된 결함 11개를 분류해 두 종류를 검사로 바꿈. 바꾸는 중 결함 2개가 더 드러남 |
-| 안 쓰는 코드와 중복 검사 (v0.9.7) | 죽은 코드와 쓰지 않는 공개 export 27개 정리, 중복 0.95% |
-| 테스트 컨테이너 한 번만 띄우기 (v0.9.10) | 백엔드 테스트 740개 4분 30초 → 1분 30초 |
+| 지침 | 작업자와 검토자가 각자 필요한 절부터 읽습니다. 변경한 코드와 호출자, 테스트 근거는 직접 확인합니다. |
+| 역할 | 작은 변경은 한 명이 처리합니다. 새 기능은 변경이 필요한 영역에만 설계자와 구현자를 배정합니다. |
+| 기록 | 새 기능의 기본 기록은 세 파일입니다. API·화면·DB 상세 명세는 필요한 경우에만 추가합니다. |
+| 검사 | 로컬에서는 변경한 영역을 중심으로 검사합니다. 새 기능을 통합할 때는 프런트엔드와 백엔드 전체 검사 결과가 모두 필요합니다. |
 
-기능 하나를 처음부터 끝까지 돌린 [예제](examples/)는 요구사항에서 통합 보고까지 28분 걸렸고, 경계 검증에서 실제 결함을 1건 잡았습니다.
+[v0.9.11](https://github.com/skskyy48/magu/tree/v0.9.11)에서 [경량화 적용 시점](https://github.com/skskyy48/magu/pull/1)까지 루트 `AGENTS.md`의 크기는 8,329바이트에서 3,652바이트로 약 56% 줄었습니다. 실제 토큰 사용량은 작업에 따라 달라집니다. 절감 효과를 확인하려면 [같은 과제로 전후를 비교하세요](.agents/evals/README.md#실제-작업-비교).
 
 ## 빠른 시작
 
-Codex 또는 Claude Code, Git, Node 22.13 이상이 필요합니다. 프런트엔드는 pnpm을, 백엔드 검사는 Java 21, Gradle Wrapper, Python 3.9 이상과 파일 잠금이 지원되는 환경을 사용합니다.
+1. GitHub에서 **Use this template**을 선택해 저장소를 만듭니다. 이 템플릿에는 하네스와 문서 양식, 검사 설정이 들어 있습니다. 웹 앱과 API 서버 코드는 프로젝트에서 준비합니다.
+2. [AGENTS.md](AGENTS.md)에 서비스와 기술 스택을 적고 [PRD](docs/PRD.md)의 수용 기준을 채웁니다. 추적 검사가 읽는 `### FR-001.`, `#### AC-001-01.` 제목 형식은 유지합니다.
+3. Git과 Node.js 22.13 이상을 준비하고 Codex 또는 Claude Code에서 저장소를 엽니다. [런타임별 설정](.agents/RUNTIME.md)을 확인한 뒤 사용할 [완료 검사 훅](#작업-끝에-도는-검사)과 [토큰 집계 훅](#토큰-사용량-확인)을 검토해 허용합니다.
+4. 원하는 동작을 평소처럼 요청합니다. 에이전트가 작업 모드와 검토 방식, 완료 기준을 먼저 설명합니다.
 
-1. GitHub의 **Use this template**으로 저장소를 만듭니다. 기존 프로젝트에는 하네스 디렉터리와 `AGENTS.md`, [작업 기록 규칙](_workspace/AGENTS.md), 문서와 Git 제외 규칙을 기존 설정과 대조해서 반영하세요. 이미 쓰던 기능은 [이전 형식](#기능마다-남는-파일)을 확인하세요.
-2. `docs/`의 문서 양식을 프로젝트에 맞게 채웁니다. PRD의 `### FR-001.`, `#### AC-001-01.` 같은 제목 형식은 그대로 둡니다.
-3. Codex를 쓴다면 `~/.codex/config.toml`에 `features.multi_agent_v2 = true`와 `agents.max_concurrent_threads_per_session = 5`를 넣습니다. 여러 역할을 동시에 띄우려면 필요합니다. Claude Code는 따로 설정할 게 없습니다.
-4. 기능 개발을 요청합니다. 예: "fullstack-feature로 게시글 상세 기능을 추가해줘 (PRD FR-002)"
-5. 리더가 묻는 말에 답합니다. 추천 답이 맞으면 "응"이면 됩니다. 아래 [사람이 개입하는 때](#사람이-개입하는-때)에서 멈추면 확인해 주세요.
-6. 작업이 끝나면 `git diff --check HEAD`를 돌려 검사 결과를 봅니다.
+> **예시 요청**
+>
+> “게시글 목록에서 제목을 누르면 상세 화면을 열어 줘. 기존 조회 API를 쓰고, 삭제된 글은 목록으로 돌아갈 수 있게 해 줘.”
 
-역할 원본을 고쳤으면 `node .agents/scripts/sync-agents.mjs`로 런타임별 파일을 다시 만들어 주세요.
+기존 프로젝트에 적용한다면 `.agents/`, `.codex/`, `.claude/`와 영역별 `AGENTS.md`, [기록 규칙](_workspace/AGENTS.md), [Git 제외 규칙](.gitignore), [CI 설정](.github/workflows/ci.yml)을 기존 설정과 대조해 병합하세요. 특히 사용 중인 훅과 이전 기능 기록을 보존하세요.
 
 ## 작업 분류
 
-[작업 분류표](.agents/CHANGE_CLASSIFICATION.md)에 따라 바꾸는 동작과 위험을 확인합니다. 구현 도중 범위가 커지면 다시 분류합니다.
-
-| 모드 | 예 | 검토 |
+| 요청 예시 | 모드 | 검토 방식 |
 |---|---|---|
-| Quick | 동작과 접근성에 영향이 없는 오탈자 수정 | 작업자 자체 검토 |
-| Standard | 기존 화면의 정렬 변경, 한 영역의 버그 수정 | `change-reviewer`의 독립 검토 |
-| Feature | 새 화면, 새 엔드포인트, 실제 API 응답 변경, 여러 계층에 걸친 변경 | 아래 설계·승인 절차와 전체 리뷰 |
+| “로그인 안내 문구의 오타만 고쳐 줘.” | Quick | 동작과 접근성에 영향이 없으면 작업자가 직접 확인 |
+| “비밀번호를 표시할 때 입력창의 포커스를 유지해 줘.” | Standard | 한 영역에서 구현하고 `change-reviewer`가 독립 검토 |
+| “기존 API로 로그인 이력 화면을 추가해 줘.” | Feature | 요구사항과 설계 승인, 구현, 경계 검증, 전체 리뷰와 통합 검사 |
 
-인증·권한, 개인정보, 저장·삭제 등 고위험 변경은 `Critical`로 표시하고 전체 리뷰를 진행합니다. 필수 검사 중 실행하지 못한 항목은 통과로 기록할 수 없습니다. [고위험 검사](.agents/skills/code-review/SKILL.md#정적-검사-준비)
+**`Critical`은 위험을 표시하는 태그입니다.** 예를 들어 서버에서 세션 만료 조건만 바꾸는 작업은 `Standard + Critical`입니다. 인증·권한, 개인정보, 저장·삭제 등 고위험 동작이 바뀌면 전체 리뷰를 거칩니다. [필수 검사](.agents/skills/code-review/SKILL.md#정적-검사-준비)가 빠지면 통과로 처리할 수 없습니다.
+
+Quick과 Standard는 [단일 영역 변경](.agents/skills/single-layer-change/SKILL.md), Feature는 [풀스택 기능](.agents/skills/fullstack-feature/SKILL.md) 절차를 따릅니다. 구현 중 API 응답이나 다른 계층까지 바뀌면 [공통 분류표](.agents/CHANGE_CLASSIFICATION.md)로 다시 판단합니다.
 
 ## 요구사항에서 통합까지
 
-```mermaid
-flowchart LR
-  A[0. 요구사항<br/>인터뷰 · DESIGN.md] --> B[1. 설계<br/>API · 화면 · DB]
-  B --> C[2. 구현<br/>목 우선 · 레드→그린]
-  C --> D[3. 경계 검증<br/>PASS · FIX · REDO]
-  D -->|FIX| C
-  D -->|REDO| B
-  D --> E[4. 통합<br/>코드 리뷰 · 테스트]
-  E -->|테스트 실패| C
-```
+Feature를 진행할 때는 다음 다섯 단계를 거칩니다.
 
-| 단계 | 하는 일 | 맡는 역할 |
-|---|---|---|
-| 0. 요구사항 | 사용자를 인터뷰해 의도를 `DESIGN.md`에 남기고, 검증할 수 있는 항목으로 나눕니다 | 리더, `feature-pm` |
-| 1. 설계 | 바뀌는 영역을 설계하고 PM 검토와 사용자 승인을 기록합니다 | 필요한 설계자와 PM |
-| 2. 구현 | 테스트와 목을 먼저 만들고, 엔드포인트마다 경계를 확인합니다 | `backend-impl`, `frontend-impl`, `boundary-verifier` |
-| 3. 경계 검증 | 전체 결과를 보고 통과, 수정, 재설계 중 하나로 판정합니다 | `boundary-verifier` |
-| 4. 통합 | 코드 리뷰 뒤 테스트를 돌려 요구사항별로 판정하고, 고친 결함의 교훈을 남깁니다 | `code-review`, `test-suite`, `feature-pm` |
-
-PM에게는 진행 상황과 막힌 일만 올라가고, 기술 얘기는 역할끼리 직접 주고받습니다. 판정 값과 메시지 형식, 반복 한도는 [공통 프로토콜](.agents/PROTOCOL.md)에 있습니다.
-
-### 사람이 개입하는 때
-
-| 언제 | 무엇을 |
+| 단계 | 진행 방식 |
 |---|---|
-| 요구사항을 쓰기 전 | 인터뷰에 답합니다. 3라운드, 질문 12개까지만 묻고, 못 물은 건 추천 답을 기본값으로 둡니다 |
-| 요구사항을 정리했을 때 | 요구사항과 근거, 범위에서 뺀 후보를 확인합니다 |
-| 화면을 설계하기 전 | 리더가 실제 서비스 화면을 3~5개 보여 주면 그중에서 방향을 고릅니다 |
-| 근거가 부족한 큰 결정이 있을 때 | 그 결정만 답하면 됩니다. 나머지는 멈추지 않고 진행합니다 |
-| 설계를 확정할 때 | 범위와 PRD 수용 기준, 변경할 계약을 확인합니다. 승인 근거와 승인 커밋을 남긴 뒤 구현합니다 |
-| 반복 한도에 닿았을 때 | 설계 검토 3회, 같은 지적의 수정 2회, 재설계 2회, 같은 테스트 실패 2회를 넘으면 사람이 정합니다. 단계별로 어떻게 처리하는지는 [설계 노트](.agents/DESIGN.md#사람이-개입하는-때)에 있습니다 |
+| 0. 요구사항 | 리더가 코드와 문서로 확인할 수 없는 결정을 묻습니다. 사용자가 요구사항과 이번 범위에서 뺄 항목을 확인합니다. |
+| 1. 설계 | 필요한 역할이 API·화면·DB를 설계합니다. PM이 검토하고 사용자가 승인한 뒤, 승인한 파일과 기준 커밋을 기록합니다. |
+| 2. 구현 | 동작별로 실패하는 테스트를 먼저 확인합니다. 프런트엔드는 모의 API로 시작해 실제 서버와 연결합니다. |
+| 3. 경계 검증 | 구현자와 다른 역할이 계약, 실제 응답, 화면 상태를 대조합니다. 구현 오류는 2단계로, 설계 문제는 1단계로 돌려보냅니다. 판단이 어려우면 미해결로 남깁니다. |
+| 4. 통합 | 구현·설계·보안·정적 분석 리뷰와 테스트 결과를 확인하고 요구사항별 판정과 근거를 기록합니다. |
 
 ### 기능마다 남는 파일
 
-기능마다 `_workspace/features/<slug>/`에 기록이 쌓입니다. 검사와 회고는 이 기록을 보고 돌아갑니다.
+새 기능은 `_workspace/features/<slug>/`에 `record_version: 2` 형식으로 기록합니다.
 
-| 파일 | 단계 | 내용 |
-|---|---|---|
-| `requirements.json` | 0~4 | 요구사항, PRD 수용 기준, 위험과 역할, 검증 단계와 통과 여부 |
-| `DESIGN.md` | 0~1 | 요청 원문과 문답, 설계, 수정 대상, 검증 책임과 승인 근거 |
-| `INTEGRATION_REPORT.md` | 2~4 | TDD와 경계 검증, 필수 검사, 리뷰, 커버리지, 교훈과 최종 판정 |
-
-API, UI, DB 명세는 바뀌는 부분에만 추가합니다. 기존 PRD의 수용 기준으로 충분하면 그 ID를 연결합니다. 새 동작이나 변경된 기준은 설계와 함께 승인받고 해당 PRD 절을 갱신합니다. [기능 기록과 단계별 명령](_workspace/AGENTS.md#기능-폴더)
-
-[이전 형식의 예제](examples/game-detail/)는 그대로 보존합니다. 기존 프로젝트를 전환할 때만 전환 직전의 기능 slug를 [기존 기능 목록](.agents/scripts/legacy-features.json)에 등록하세요. 새 기능은 `record_version: 2`를 사용합니다.
-
-## 스킬
-
-| 스킬 | 언제 쓰나 |
+| 파일 | 내용 |
 |---|---|
-| [`fullstack-feature`](.agents/skills/fullstack-feature/SKILL.md) | Feature의 요구사항부터 구현, 경계 검증과 통합까지 진행합니다 |
-| [`single-layer-change`](.agents/skills/single-layer-change/SKILL.md) | Quick과 Standard의 의도 확인, 테스트, 구현, 검토를 진행합니다 |
-| [`code-review`](.agents/skills/code-review/SKILL.md) | 구현·설계·보안·정적 분석 리뷰어 넷이 동시에 보고, 서로의 발견을 교차 확인합니다. 수정안은 요청할 때만 diff로 제안합니다 |
-| [`harness-retro`](.agents/skills/harness-retro/SKILL.md) | 기능이 몇 개 쌓였을 때 기록에서 반복된 마찰을 찾고, 사용자와 함께 판단해 승인한 것만 검사나 규칙으로 바꿉니다 |
-| [`agent-creator`](.agents/skills/agent-creator/SKILL.md) | 역할 원본을 만들거나 고칩니다 |
+| `requirements.json` | 요구사항 ID, PRD 수용 기준, 위험, 담당 역할, 검증 단계와 통과 여부 |
+| `DESIGN.md` | 요청 원문, 문답, 설계 결정, 수정 범위, 검증 책임과 승인 근거 |
+| `INTEGRATION_REPORT.md` | 테스트의 실패·통과 기록, 경계 검증, 리뷰, 필수 검사, 최종 판정과 교훈 |
 
-`fullstack-feature`는 무겁습니다. 로그인처럼 프런트엔드와 백엔드가 서로 다르게 가정하기 쉬운 기능에 쓰고, 작은 수정은 `single-layer-change`로 하는 게 낫습니다.
+**PRD는 계속 사용합니다.** 기존 수용 기준으로 충분하면 `ac_ids`에 해당 ID를 연결합니다. 새 동작이 필요하거나 기준이 달라지면 설계와 함께 승인받고 해당 절만 갱신합니다. 테스트 제목에 요구사항 ID를 넣어 수용 기준부터 통합 판정까지 추적합니다.
+
+[이전 형식](examples/game-detail/)에서 전환할 때는 기존 기능의 식별자만 [목록](.agents/scripts/legacy-features.json)에 등록합니다. 자세한 형식과 단계별 검사 명령은 [기능 기록 규칙](_workspace/AGENTS.md#기능-폴더)에 있습니다.
 
 ## 작업 끝에 도는 검사
 
-`git diff --check HEAD`를 실행하면 완료 훅이 공통 검사에 변경한 영역의 검사를 더합니다. 하네스 변경은 스크립트 테스트, 앱 변경은 해당 앱 검사, 공유 입력과 미분류 변경은 구성된 전체 검사를 실행합니다. 앱을 만들기 전에는 하네스만 검사합니다. 실패와 미실행은 원인을 해결하고 다시 확인하세요. 훅은 결과를 알려 주며 병합 여부는 저장소 CI 설정에 따릅니다.
+에이전트가 `git diff --check HEAD`를 실행하면 활성화된 `PostToolUse` 훅이 [완료 검사](.agents/hooks/post-diff-check.mjs)를 호출합니다. 일반 터미널에서 이 Git 명령만 실행하면 Git의 공백 오류 검사만 수행합니다.
 
-| 검사 | 확인하는 것 |
-|---|---|
-| 역할 동기화 | 생성된 역할 파일이 `.agents/agents/` 원본과 같은지 |
-| 요구사항 추적 | 수용 기준 → 요구사항 → 테스트 태그 → 판정의 ID 연결이 끊기지 않았는지 |
-| 기능 기록 | 요구사항의 근거, 승인 커밋, 레드·그린 기록, 필수 검사, 코드 리뷰와 최종 판정 |
-| 문서 경로 | README, `AGENTS.md`, `docs/`, `.agents/`의 링크와 경로가 실제로 있는지 |
-| 프런트엔드 린트 | FSD 의존 방향, 파일 300줄·함수 150줄·복잡도 20. 이미 넘던 파일은 [기준선](frontend/eslint-baseline.json)까지만 허용 |
-| 안 쓰는 코드, 중복 | knip은 안 쓰는 파일과 export, 의존성을 찾고, jscpd는 중복이 1.5%를 넘으면 잡습니다 |
+- **공통** — 역할 정의 동기화, 요구사항 추적, 기능 기록, 문서 경로를 확인합니다.
+- **하네스 변경** — 스크립트 테스트를 추가합니다.
+- **앱 변경** — 해당 앱의 타입 검사, 린트, 단위 테스트 등 설정된 검사를 실행합니다. 백엔드는 같은 작업 트리에서 동시에 요청된 동일한 전체 Gradle 테스트를 한 번만 실행합니다.
+- **공유 입력이나 분류하기 어려운 변경** — 구성된 모든 영역을 검사합니다. 앱을 만들기 전에는 공통 검사와 하네스 테스트만 실행합니다.
 
-설계 승인과 통합 단계에서는 이것도 돌립니다.
-
-- 수정 범위: 설계에 적은 수정 대상 표와 실제 diff를 맞춰 봅니다.
-- 바뀐 줄 커버리지: PR이 건드린 실행 줄이 테스트로 얼마나 덮였는지 표로 보여 줍니다.
-- 테스트 약화: 테스트를 지우거나 건너뛰거나, 단언을 줄이거나, 검사를 끄고 느슨하게 한 곳을 표시합니다. 그래도 되는지는 리뷰어가 판단합니다.
-
-CI는 위 검사에 더해 프런트엔드를 빌드 한 번으로 묶고, 린트·단위 테스트 잡과 E2E 두 조각을 동시에 돌립니다. 빌드, ESLint, Playwright 브라우저는 캐시합니다. `frontend/package.json`이 생기기 전에는 하네스 검사만 돕니다.
-
-백엔드 테스트는 PostgreSQL 컨테이너를 한 번만 띄우고 클래스마다 템플릿에서 복사한 새 데이터베이스를 씁니다. 방법은 [백엔드 규칙](backend/AGENTS.md#테스트-작성과-실행)에 있습니다.
-
-같은 후보에서 전체 검사를 직접 실행하려면 아래 명령을 사용하세요. Feature의 통합 단계에는 [별도 필수 검사](_workspace/AGENTS.md#통합-보고서)가 있습니다.
+훅을 사용하지 않거나 전체 검사를 직접 실행하려면 저장소 루트에서 다음 명령을 실행하세요.
 
 ```sh
 git diff --check HEAD
 printf '%s\n' '{"tool_input":{"command":"git diff --check HEAD"}}' | node .agents/hooks/post-diff-check.mjs --full
 ```
 
+완료 훅은 결과를 보고합니다. 실패와 미실행 항목은 원인을 확인하고 다시 검사하세요. **Feature 통합 시** [필수 검사 실행기](_workspace/AGENTS.md#통합-보고서)로 같은 구현 커밋에서 `pnpm test:coverage`와 `./gradlew test --rerun --no-build-cache`의 근거를 모두 남깁니다. 프런트엔드에는 pnpm, 백엔드에는 Java 21, Gradle Wrapper, Python 3.9 이상과 파일 잠금 지원이 필요합니다.
+
 ## 토큰 사용량 확인
 
-Codex와 Claude Code에서 프로젝트 훅을 허용하면 메인 에이전트와 하위 에이전트가 응답을 마칠 때마다 사용량을 기록합니다. Codex에서는 `/hooks`로 `Stop`과 `SubagentStop`의 명령을 검토하고 승인한 뒤 새 세션을 시작하세요. 연결된 Git 워크트리에서는 기본 체크아웃의 `.codex/hooks.json`을 확인하세요.
+`Stop`과 `SubagentStop` 훅은 메인 에이전트와 하위 에이전트가 응답을 마칠 때 사용량을 기록합니다. Codex에서는 `/hooks`에서 두 명령을 검토해 승인한 뒤 새 세션을 시작하세요. 연결된 Git 워크트리에서는 기본 체크아웃의 [.codex/hooks.json](.codex/hooks.json)을 확인하세요. Claude Code 설정은 [.claude/settings.json](.claude/settings.json)에 있습니다.
 
-저장소 루트에서 아래 명령을 실행하면 현재 워크트리의 합계와 세션별 내역을 볼 수 있습니다. 별도 모델 호출은 없습니다.
+저장소 루트에서 실행하면 추가 모델 호출 없이 현재 워크트리의 사용량을 확인할 수 있습니다.
 
 ```sh
 node .agents/scripts/local-usage.mjs --report
 ```
 
-- `total`의 `fresh`는 신규 입력, `cached`는 캐시에서 읽은 입력, `output`은 출력 토큰입니다. Claude Code의 캐시 생성은 신규 입력으로 셉니다.
-- `sessions`는 메인 세션별로 하위 에이전트 사용량을 합칩니다. `agents`는 하위 세션 수입니다. 같은 세션을 다시 읽으면 이전 누적값을 교체합니다.
-- `missing`이 0보다 크면 일부 기록을 읽지 못했거나 메인 세션이 빠진 상태입니다. 갱신에 실패한 세션은 직전 값이 있으면 유지합니다.
+| 출력 | 읽는 법 |
+|---|---|
+| `total.fresh` | 신규 입력 토큰. Claude Code의 캐시 생성분도 포함합니다. |
+| `total.cached` | 캐시에서 읽은 입력 토큰 |
+| `total.output` | 출력 토큰 |
+| `sessions` | 메인 세션별로 하위 에이전트 사용량을 합친 내역. 같은 세션은 마지막 누적값만 반영합니다. |
+| `missing` | 읽을 수 없는 기록과 메인 세션이 빠진 그룹 수. 갱신에 실패하면 직전 값을 유지합니다. |
 
-Codex는 조회할 때 로컬 색인(`$CODEX_HOME/state_5.sqlite`, 기본 경로는 `~/.codex`)을 읽기 전용으로 열고, 현재 폴더에서 시작한 세션의 누락분을 로그에서 복구합니다. 진행 중인 세션도 포함합니다. 색인이 없거나 형식이 달라졌거나 Node에서 `node:sqlite`를 지원하지 않으면 저장한 기록만 보여 줍니다. 훅과 색인 양쪽에서 빠진 세션이나 훅이 실행되지 않은 Claude Code 세션은 파악할 수 없습니다.
+집계 결과는 Git에서 제외한 `.harness/usage/`에 저장합니다. 세션 ID는 해시로 바꾸고 대화 내용, 명령, 원본 경로는 복사하지 않습니다.
 
-집계 결과는 Git에서 제외한 `.harness/usage/`에 저장합니다. 대화 내용, 명령, 원본 경로를 복사하지 않으며 세션 식별자는 해시로 바꿉니다.
+<details>
+<summary>기록이 빠졌을 때</summary>
 
-## 구성
+Codex는 조회할 때 로컬 색인을 읽기 전용으로 열고 현재 폴더에서 시작한 세션의 누락분을 복구합니다. 진행 중인 세션도 포함됩니다. 색인을 읽을 수 없으면 저장된 기록만 표시합니다. 훅과 색인 양쪽에 없는 세션, 종료 훅이 실행되지 않은 Claude Code 세션은 감지할 수 없어 `missing`이 0이어도 빠질 수 있습니다.
 
-```text
-.
-├── AGENTS.md                 저장소 공통 규칙 (TDD, 요구사항 태그, 하네스 소개)
-├── frontend/                 프런트엔드 규칙(AGENTS.md)과 린트·knip·jscpd 설정
-├── backend/AGENTS.md         백엔드 규칙
-├── docs/                     PRD, 아키텍처, 디자인 시스템, 제품 구조 양식과 테스트 기준
-├── contracts/openapi.yaml    프런트엔드와 백엔드가 함께 보는 API 계약
-├── _workspace/               기능별 기록과 회고 (작업하면서 생김)
-├── .agents/                  하네스 원본
-│   ├── PROTOCOL.md           역할들이 공통으로 따르는 약속
-│   ├── LESSONS.md            고친 결함을 검사나 규칙으로 남기는 절차
-│   ├── CODE_SMELLS.md        구현자의 군더더기 정리와 리뷰어의 냄새 목록
-│   ├── DESIGN.md             하네스 설계 노트
-│   ├── RUNTIME.md            Codex와 Claude Code의 도구 이름 대응
-│   ├── agents/               역할 정의 14개
-│   ├── skills/               스킬 5개
-│   ├── scripts/              검사와 집계 스크립트
-│   ├── evals/                하네스 변경 효과를 재는 eval
-│   └── hooks/                작업을 마무리할 때 도는 검사
-├── .codex/, .claude/         런타임별 역할 정의 (원본에서 생성)
-├── .github/                  CI(빌드 한 번, 검사·E2E 동시 실행), 공통 준비 액션, PR 템플릿
-└── examples/                 실제 진행 기록
-```
+</details>
+
+## 검증할 때 주의할 점
+
+- 추적 검사는 요구사항 ID가 테스트와 판정에 연결됐는지 확인합니다. 테스트가 실제로 그 동작을 검증하는지는 리뷰와 실행 결과로 확인하세요.
+- 완료 훅은 병합을 차단하지 않습니다. 병합 전에 반드시 통과해야 하는 검사는 저장소의 필수 CI 검사로 지정하세요.
+- 기존 버전의 실험 결과와 한계는 [이전 README](https://github.com/skskyy48/magu/blob/v0.9.11/README.md#버전별-효과)에서 볼 수 있습니다.
 
 ## 자세한 문서
 
-| 문서 | 내용 |
+| 목적 | 문서 |
 |---|---|
-| [설계 노트](.agents/DESIGN.md) | 왜 이렇게 만들었나: 역할 나누기, SDD, TDD, 규칙 관리, 실행에서 배운 것 |
-| [공통 프로토콜](.agents/PROTOCOL.md) | 역할 사이의 메시지, 판정, 반복 한도 |
-| [교훈 남기기](.agents/LESSONS.md) | 고친 결함을 검사나 규칙으로 바꾸는 절차 |
-| [테스트 기준](docs/TESTING.md) | 계층 선택, 레드와 그린 |
-| [군더더기와 코드 냄새](.agents/CODE_SMELLS.md) | 구현자와 리뷰어의 품질 기준 |
-| [예제](examples/) | 상세 조회 기능 하나를 진행한 기록 |
-| [Eval](.agents/evals/README.md) | 하네스 변경 효과를 같은 과제로 다시 돌려 재는 방법 |
-| [CHANGELOG](CHANGELOG.md) | 버전별 문제, 변경, 결과 |
+| 역할과 검토 방식 이해하기 | [설계 노트](.agents/DESIGN.md) · [공통 프로토콜](.agents/PROTOCOL.md) · [코드 리뷰](.agents/skills/code-review/SKILL.md) |
+| 테스트와 품질 기준 확인하기 | [테스트 기준](docs/TESTING.md) · [백엔드 검사 도구](.agents/evals/README.md#백엔드-검사-도구) · [코드 냄새](.agents/CODE_SMELLS.md) |
+| 하네스 개선하기 | [역할 작성](.agents/skills/agent-creator/SKILL.md) · [회고](.agents/skills/harness-retro/SKILL.md) · [교훈 남기기](.agents/LESSONS.md) |
+| 변경 효과 확인하기 | [평가 방법](.agents/evals/README.md) · [버전별 측정 결과와 변경 이력](CHANGELOG.md) |
 
-최근 변경:
+역할을 수정할 때는 [공통 원본](.agents/agents/)을 고친 뒤 `node .agents/scripts/sync-agents.mjs`로 두 런타임용 파일을 다시 생성하세요.
 
-| 버전 | 바꾼 것 |
-|---|---|
-| v0.9.11 | 작은 코드 수정 요청에도 `single-layer-change`가 걸리도록 설명과 원칙 수정 |
-| v0.9.10 | 백엔드 테스트 컨테이너를 한 번만 띄우고 클래스마다 새 데이터베이스 받기 |
-| v0.9.9 | 프런트엔드 CI를 빌드 한 번과 검사·E2E 동시 실행으로 나눔 |
-
-## 한계
-
-- 훅은 결과를 알려 줄 뿐 막지 않습니다. 병합까지 막고 싶다면 프로젝트 CI에 검사를 넣고 필수 검사로 지정하세요. 색 대비 같은 화면 규칙은 아직 린트로 강제하지 못해서, 역할의 자체 점검과 리뷰에 맡기고 있습니다.
-- 기능 eval은 설계 승인까지, 역할 eval은 경계 검증 역할 하나만 봅니다. 구현과 코드 리뷰 역할까지 넓히는 게 다음 일입니다.
-- Claude Code에서 리더가 절차를 건너뛰는 건 문서 규칙과 사후 기록 검사로만 막습니다. 실행 도중에 강제할 방법은 아직 없습니다.
-- `DESIGN.md`도 결국 에이전트가 씁니다. 사용자가 정말 그렇게 말했는지는 Phase 0에서 사용자가 확인하는 수밖에 없습니다.
-- 교훈 검사는 반영했다고 적은 파일이 있는지만 봅니다. 그 파일이 정말 그 결함을 막는지는 코드 리뷰가 판단합니다.
-- 테스트 약화 검사는 정규식으로 diff를 훑기 때문에 오탐이 있습니다. 그래서 막지 않고 표시만 합니다.
-- 프런트엔드 CI 구조는 실제 프로젝트에서 조각별 실행이 통과하는 것까지만 확인했습니다. CI 전체 시간이 얼마나 줄었는지는 아직 재지 못했습니다.
-- 백엔드 테스트를 바꾼 뒤 실제 프로젝트에서 전체 실행 17번 중 한 번, HTTP 연결이 응답 없이 끊긴 실패가 있었습니다. 다시 나지 않아 원인은 찾지 못했습니다.
-- 토큰을 덜 쓰면서 결과 품질은 지키도록 더 다듬어야 합니다.
-
-문제나 제안은 [이슈](https://github.com/skskyy48/magu/issues)로 남겨 주세요.
-
-## 라이선스
-
-[MIT](LICENSE)
+[이슈 제보](https://github.com/skskyy48/magu/issues) · [MIT 라이선스](LICENSE)
